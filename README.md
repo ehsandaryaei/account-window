@@ -1,0 +1,83 @@
+# AccountWindow
+
+**One account, one independent window. Switch with one click.**
+
+![AccountWindow demo with synthetic identities](assets/preview.png)
+
+[راهنمای فارسی](README.fa.md)
+
+A small Windows desktop launcher for the installed native ChatGPT/Codex app. AccountWindow restores and activates the window belonging to the selected local profile while leaving other accounts open. English and Persian interfaces are included.
+
+Independent, unofficial software. Not affiliated with or endorsed by OpenAI. No vendor executable, decompiled source or unofficial launcher dependency is distributed here.
+
+## Why this exists
+
+Switching is unreliable when a launcher assumes a running process has a visible window, or reports success after Windows denies foreground activation. AccountWindow finds hidden native windows, restores minimized or tray-hidden windows, matches the exact profile startup argument and verifies the actual foreground window and process before reporting success.
+
+## Use the portable preview
+
+1. Install the native Windows app from its official source.
+2. Extract **all** files from the Windows x64 release ZIP into one folder.
+3. Open `AccountWindow.exe`.
+4. Choose **Add account** to create a fresh independent local profile and finish sign-in in the native app. AccountWindow never asks for your password.
+5. Or choose **Import existing** to reference profiles from OpenAI Profiles' `NativeCompanyProfiles` directory. Import does not move or merge their data.
+6. Select **Open account** or **Switch to account**. Use **Check identity** to compare the saved login with the native backend's account response. A cached identity is explicitly labeled as saved identity.
+
+Use the language selector for فارسی. The tray menu can reopen the switcher or select an existing account. The profile's ⋯ menu supports renaming.
+
+## Requirements / compatibility
+
+- Windows 10/11 x64 with .NET Framework 4.8.
+- The native app must expose its independent Electron user-data startup option and contain `resources/codex.exe`.
+- Initial live acceptance was performed with native package `OpenAI.Codex_26.1120.6357.0_x64` on one Windows machine, using separate personal and work accounts. Other versions and machines still need acceptance testing.
+- Existing `sqlite_home` overrides and a profile running under another native executable version are blocked for review; files are left untouched.
+- This preview is portable and not code-signed. The checksum verifies file integrity, not publisher identity. Respect Windows and organization security policies.
+
+## Data and recovery
+
+Runtime state is stored in `%LOCALAPPDATA%\AccountWindow`, outside the installation and repository:
+
+- `settings.json`: profile folder references, labels and expected account identity; no tokens.
+- `Profiles`: new native profiles, each with separate `codex` and `desktop` directories.
+- `Backups`: verified login/config recovery copies made before a fresh native launch; restricted to the current Windows user and SYSTEM.
+- `activity.jsonl`: rotated, redacted switch events containing stages, result codes, opaque profile IDs and PIDs. No emails, tokens, paths or chat contents.
+
+Login/config snapshots are **not full history backups**. Preserve original profile folders and maintain your own complete backups: databases can refer to attachments and rollout files in those folders. AccountWindow does not migrate, merge, delete or reassign histories.
+
+Profiles under the same Windows user are logical app separation, not a filesystem security boundary. Shared project folders should contain only files permitted for both accounts. Organization policies still apply.
+
+## Build and test
+
+No NuGet dependencies or separate .NET SDK are required. On Windows:
+
+```powershell
+./test.ps1
+./build.ps1
+./build.ps1 -Package
+```
+
+The framework C# compiler builds `bin/AccountWindow.exe`. Packaging creates a portable ZIP and `SHA256SUMS.txt` under `dist`.
+
+`ci/windows-build.yml` is a ready-to-enable GitHub Actions template running the same commands on a Windows runner. To enable it, place it at `.github/workflows/build.yml` using a GitHub session allowed to manage workflows. The initial publishing session did not have OAuth `workflow` scope, so remote CI has **not** been run or reported as passing.
+
+For safe UI review, run `bin/AccountWindow.exe --demo`. Demo uses synthetic example identities and cannot launch or inspect real accounts. `--fa` selects Persian. `--import-existing` requests initial reference import.
+
+## Verification
+
+Automated coverage includes denied focus, mismatched foreground handles, hidden/minimized restoration policy, exact quoted paths, path-prefix confusion, duplicate main processes, identity mismatches, inherited account environment variables, native launch routing and settings/recovery handling.
+
+Live acceptance covers switching between two real account windows, identifying each account in native Account settings, and recovering hidden and minimized windows without duplicating their main processes. See [the acceptance record](docs/acceptance.md) for the actual evidence and limits.
+
+The native identity check uses a short-lived isolated `app-server` process with `account/read` and `refreshToken=false`. It proves the account reported by that backend; it is not an independent network validation of subscription status or token validity.
+
+## Reporting issues
+
+Export **Tools → Diagnostics** and attach that report. Include Windows/native-app versions and the steps that failed. Do not upload native profile folders, `auth.json`, tokens, session databases or raw logs. See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
+
+## Windows focus policy
+
+Windows can legitimately deny foreground changes. AccountWindow honors that restriction and reports the failure instead of claiming success. It does not simulate Alt, attach thread input queues, change registry focus settings or close other tasks. Implementation follows [Microsoft's SetForegroundWindow contract](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow).
+
+## License
+
+MIT. OpenAI and its product names remain their respective owners' trademarks.

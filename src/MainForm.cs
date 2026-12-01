@@ -1,0 +1,108 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using System.Diagnostics;
+
+namespace AccountWindow {
+ public sealed class MainForm : Form {
+  static readonly Color Canvas=Color.FromArgb(12,17,24),Surface=Color.FromArgb(23,32,43),Ink=Color.FromArgb(236,242,248),Muted=Color.FromArgb(148,165,184),Mint=Color.FromArgb(103,222,184);
+  readonly LocalStore store;readonly AppSettings settings;readonly WindowsRuntime runtime;readonly bool demo;
+  FlowLayoutPanel cards;Label headline,subtitle,notice,counter;Button add,import,refresh,choose,diagnostics;ComboBox language;
+  bool busy;string lastSelected;NotifyIcon tray;System.Windows.Forms.Timer monitor;readonly Dictionary<string,int> processes=new Dictionary<string,int>();
+  bool Persian {get{return settings.Language=="fa";}}
+  string T(string english,string persian){return Persian?persian:english;}
+  public MainForm(LocalStore local,AppSettings config,bool isDemo){
+   store=local;settings=config;demo=isDemo;runtime=new WindowsRuntime(local);
+   Text="AccountWindow"+(demo?" · Demo":"");BackColor=Canvas;ForeColor=Ink;Font=new Font("Segoe UI",17,FontStyle.Regular,GraphicsUnit.Pixel);AutoScaleMode=AutoScaleMode.None;MinimumSize=new Size(650,460);ClientSize=new Size(960,640);StartPosition=FormStartPosition.CenterScreen;
+   Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);Build();
+   Shown+=(s,e)=>{var area=Screen.FromControl(this).WorkingArea;Size=new Size(Math.Min(Width,area.Width-40),Math.Min(Height,area.Height-40));Location=new Point(area.Left+(area.Width-Width)/2,area.Top+(area.Height-Height)/2);RenderProfiles();};
+   FormClosed+=(s,e)=>{if(tray!=null)tray.Dispose();if(monitor!=null)monitor.Dispose();};
+   monitor=new System.Windows.Forms.Timer{Interval=2500};monitor.Tick+=(s,e)=>UpdateCounter();monitor.Start();
+   if(!demo){tray=new NotifyIcon{Icon=Icon,Text="AccountWindow",Visible=true};UpdateTray();tray.DoubleClick+=(s,e)=>Reveal();}
+  }
+  void UpdateTray(){if(tray==null)return;var menu=new ContextMenuStrip();menu.Items.Add(T("Open AccountWindow","بازکردن AccountWindow"),null,(s,e)=>Reveal());foreach(var profile in settings.Profiles){var p=profile;menu.Items.Add(p.Name,null,(s,e)=>{Reveal();Switch(p);});}menu.Items.Add(T("Exit","خروج"),null,(s,e)=>Close());var old=tray.ContextMenuStrip;tray.ContextMenuStrip=menu;if(old!=null)old.Dispose();}
+  public void Reveal(){Show();if(WindowState==FormWindowState.Minimized)WindowState=FormWindowState.Normal;Activate();}
+  Button Button(string text,bool primary=false){var b=new Button{Text=text,FlatStyle=FlatStyle.Flat,BackColor=primary?Mint:Surface,ForeColor=primary?Canvas:Ink,Height=36,AutoSize=true,Padding=new Padding(12,2,12,2),Cursor=Cursors.Hand,UseVisualStyleBackColor=false};b.FlatAppearance.BorderSize=0;return b;}
+  Label Label(string text,Font font,Color color){return new Label{Text=text,Font=font,ForeColor=color,AutoSize=false,AutoEllipsis=true};}
+  void Build(){
+   var shell=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(28,20,28,18),ColumnCount=1,RowCount=5,BackColor=Canvas};
+   shell.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,90));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,82));shell.RowStyles.Add(new RowStyle(SizeType.Percent,100));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,72));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,24));Controls.Add(shell);
+   var header=new Panel{Dock=DockStyle.Fill};shell.Controls.Add(header,0,0);
+   var logo=Label("AW",new Font("Segoe UI",24,FontStyle.Bold,GraphicsUnit.Pixel),Mint);logo.BackColor=Surface;logo.TextAlign=ContentAlignment.MiddleCenter;logo.SetBounds(0,6,56,56);header.Controls.Add(logo);
+   headline=Label("AccountWindow",new Font("Segoe UI Semibold",29,FontStyle.Regular,GraphicsUnit.Pixel),Ink);headline.SetBounds(72,0,440,40);header.Controls.Add(headline);
+   subtitle=Label(T("Your accounts. Their own windows.","هر اکانت، پنجرهٔ خودش."),new Font("Segoe UI",16,FontStyle.Regular,GraphicsUnit.Pixel),Muted);subtitle.SetBounds(74,44,520,26);header.Controls.Add(subtitle);
+   counter=Label("",new Font("Segoe UI",14,FontStyle.Regular,GraphicsUnit.Pixel),Mint);counter.TextAlign=ContentAlignment.MiddleRight;counter.Anchor=AnchorStyles.Top|AnchorStyles.Right;counter.SetBounds(650,15,230,30);header.Controls.Add(counter);header.Resize+=(s,e)=>counter.Left=Math.Max(0,header.Width-counter.Width);
+   var tools=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=true,AutoScroll=false,Padding=new Padding(0,2,0,2)};shell.Controls.Add(tools,0,1);
+   add=Button(T("+ Add account","+ افزودن اکانت"),true);add.Click+=(s,e)=>AddAccount();tools.Controls.Add(add);
+   import=Button(T("Import existing","افزودن پروفایل‌های موجود"));import.Click+=(s,e)=>Import();tools.Controls.Add(import);
+   refresh=Button(T("Refresh","تازه‌سازی"));refresh.Click+=(s,e)=>RenderProfiles();tools.Controls.Add(refresh);
+   choose=Button(T("Tools ▾","ابزارها ▾"));var options=new ContextMenuStrip{BackColor=Surface,ForeColor=Ink};options.Items.Add(T("Choose native app…","انتخاب برنامهٔ اصلی…"),null,(s,e)=>ChooseExecutable());options.Items.Add(T("Export diagnostics","ذخیرهٔ گزارش بررسی"),null,(s,e)=>ExportDiagnostics());choose.Click+=(s,e)=>options.Show(choose,0,choose.Height);tools.Controls.Add(choose);
+   diagnostics=Button("Diagnostics");
+   language=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=95,BackColor=Surface,ForeColor=Ink,Margin=new Padding(8,4,0,0)};language.Items.AddRange(new object[]{"English","فارسی"});language.SelectedIndex=Persian?1:0;language.SelectedIndexChanged+=(s,e)=>{settings.Language=language.SelectedIndex==1?"fa":"en";if(!demo)store.Save(settings);Controls.Clear();Build();RenderProfiles();};tools.Controls.Add(language);
+   cards=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoScroll=true,WrapContents=true,Padding=new Padding(0,10,0,0),BackColor=Canvas};shell.Controls.Add(cards,0,2);cards.Resize+=(s,e)=>LayoutCards();
+   notice=Label(T("Choose an account to open its own window. Other accounts stay open.","اکانت را انتخاب کن؛ پنجرهٔ همان حساب باز یا فعال می‌شود و حساب‌های دیگر باز می‌مانند."),new Font("Segoe UI",16,FontStyle.Regular,GraphicsUnit.Pixel),Muted);notice.Dock=DockStyle.Fill;notice.Padding=new Padding(12);notice.BackColor=Surface;notice.TextAlign=Persian?ContentAlignment.MiddleRight:ContentAlignment.MiddleLeft;notice.RightToLeft=Persian?RightToLeft.Yes:RightToLeft.No;shell.Controls.Add(notice,0,3);
+   var footer=Label(T("LOCAL ONLY  ·  No history merging  ·  Independent launcher  ·  Preview 0.1.0","اجرای محلی  ·  بدون ادغام تاریخچه  ·  لانچر مستقل  ·  نسخهٔ آزمایشی ۰٫۱٫۰"),new Font("Segoe UI",12,FontStyle.Regular,GraphicsUnit.Pixel),Muted);footer.Dock=DockStyle.Fill;footer.TextAlign=ContentAlignment.BottomLeft;shell.Controls.Add(footer,0,4);
+  }
+  void LayoutCards(){int width=cards.ClientSize.Width-SystemInformation.VerticalScrollBarWidth-12;bool two=width>=760;foreach(Control card in cards.Controls)card.Width=two?(width-16)/2:width;}
+  void UpdateCounter(){counter.Text=T(settings.Profiles.Count+" accounts · "+processes.Count+" windows",settings.Profiles.Count+" اکانت · "+processes.Count+" پنجره");}
+  void Notice(string text,bool error=false){notice.Text=text;notice.ForeColor=error?Color.FromArgb(255,176,158):Mint;}
+  void SetBusy(bool value){busy=value;add.Enabled=import.Enabled=refresh.Enabled=choose.Enabled=diagnostics.Enabled=language.Enabled=!value;foreach(Control card in cards.Controls)foreach(Control c in card.Controls)if(c is Button)c.Enabled=!value;}
+  public void RenderProfiles(){
+   if(busy)return;cards.SuspendLayout();foreach(Control old in cards.Controls.Cast<Control>().ToArray())old.Dispose();cards.Controls.Clear();processes.Clear();
+   foreach(var profile in settings.Profiles){
+    SavedIdentity identity=new SavedIdentity();bool mismatch=false;string identityText="";
+    if(demo){identity=new SavedIdentity{Present=true,Email=profile.ExpectedEmail,AccountId=profile.ExpectedAccountId};processes[profile.Id]=1;}
+    else {try{identity=IdentityReader.ReadSaved(profile.HomePath);mismatch=!String.IsNullOrEmpty(profile.ExpectedAccountId)&&!Policy.IdentityMatches(profile.ExpectedAccountId,identity.AccountId);if(!String.IsNullOrEmpty(settings.NativeExecutable)){var ids=runtime.MatchingProcesses(profile,settings.NativeExecutable);if(ids.Count==1)processes[profile.Id]=ids[0];}}catch{identityText=T("Identity could not be read","اطلاعات ورود خوانده نشد");}}
+    if(identityText.Length==0)identityText=mismatch?T("Account mismatch — check identity","اکانت متفاوت است؛ هویت را بررسی کن"):identity.Present?T("Saved identity · ","هویت ذخیره‌شده · ")+(processes.ContainsKey(profile.Id)?T("window open","پنجره باز است"):T("ready to open","آمادهٔ بازشدن")):T("Sign in using the native app","ورود را در برنامهٔ اصلی انجام بده");
+    var card=new Panel{BackColor=Surface,Width=420,Height=184,Margin=new Padding(0,0,12,12),Padding=new Padding(18)};cards.Controls.Add(card);
+    var name=Label(profile.Name,new Font("Segoe UI Semibold",20,FontStyle.Regular,GraphicsUnit.Pixel),Ink);name.SetBounds(18,16,320,30);name.Anchor=AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Top;card.Controls.Add(name);
+    if(!demo){var more=Button("⋯");more.AutoSize=false;more.SetBounds(355,13,35,30);more.Anchor=AnchorStyles.Top|AnchorStyles.Right;var menu=new ContextMenuStrip{BackColor=Surface,ForeColor=Ink};var p=profile;menu.Items.Add(T("Rename account","تغییر نام اکانت"),null,(s,e)=>{string value=Prompt(T("Account name","نام اکانت"));if(!String.IsNullOrWhiteSpace(value)){p.Name=value.Trim();store.Save(settings);RenderProfiles();}});more.Click+=(s,e)=>menu.Show(more,0,more.Height);card.Controls.Add(more);}
+    var email=Label(identity.Email??profile.ExpectedEmail??T("Not signed in yet","هنوز وارد نشده"),new Font("Segoe UI",16,FontStyle.Regular,GraphicsUnit.Pixel),Muted);email.SetBounds(18,49,365,24);email.Anchor=AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Top;card.Controls.Add(email);
+    var state=Label(identityText,new Font("Segoe UI",14,FontStyle.Regular,GraphicsUnit.Pixel),mismatch?Color.FromArgb(255,176,158):Mint);state.SetBounds(18,80,365,28);state.Anchor=AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Top;card.Controls.Add(state);
+    var action=Button(processes.ContainsKey(profile.Id)?T("Switch to account  →","سوییچ به اکانت  ←"):T("Open account  →","بازکردن اکانت  ←"),true);action.SetBounds(18,128,220,36);var selected=profile;action.Click+=(s,e)=>Switch(selected);card.Controls.Add(action);
+    var check=Button(T("Check identity","بررسی هویت"));check.SetBounds(250,128,135,36);check.Anchor=AnchorStyles.Right|AnchorStyles.Top;check.Click+=(s,e)=>CheckIdentity(selected);card.Controls.Add(check);
+   }
+   if(settings.Profiles.Count==0){var empty=Label(T("Bring your accounts together.\n\nImport profiles already on this PC, or add an account and sign in using the native app.","اکانت‌هایت را اینجا اضافه کن.\n\nپروفایل‌های موجود را اضافه کن یا یک اکانت جدید بساز و در برنامهٔ اصلی وارد شو."),new Font("Segoe UI",20,FontStyle.Regular,GraphicsUnit.Pixel),Muted);empty.Height=180;cards.Controls.Add(empty);}
+   LayoutCards();cards.ResumeLayout();UpdateCounter();UpdateTray();
+  }
+  async void Switch(ProfileDefinition profile){
+   if(busy)return;if(demo){Notice(T("Demo only — no real account was opened.","نسخهٔ نمایشی است؛ هیچ اکانتی باز نشد."));return;}
+   SetBusy(true);Notice(T("Preparing "+profile.Name+"…","در حال آماده‌کردن "+profile.Name+"…"));store.Audit(profile.Id,"switch","requested",0);
+   try{
+    if(String.IsNullOrEmpty(settings.NativeExecutable))throw new AppFailure(T("Choose the installed native app first.","ابتدا برنامهٔ اصلی نصب‌شده را انتخاب کن."));
+    var prepared=await Task.Run(()=>runtime.Prepare(profile,settings.NativeExecutable));
+    // This continuation executes on the UI thread receiving the user's click.
+    bool activated=runtime.Activate(profile,prepared);processes[profile.Id]=prepared.ProcessId;
+    if(!activated)Notice(T("The account window is ready, but Windows did not let it move to the front. Click Switch again while AccountWindow is selected.","پنجرهٔ اکانت آماده است، اما ویندوز اجازهٔ جلوآمدن نداد. در همین برنامه دوباره سوییچ را بزن."),true);
+    else {lastSelected=profile.Id;Notice(T("Window verified: "+profile.Name+". Other accounts remain open.","پنجرهٔ مقصد تأیید شد: "+profile.Name+". حساب‌های دیگر باز مانده‌اند."));}
+   }catch(Exception error){store.Audit(profile.Id,"switch",error.GetType().Name,0);Notice(Safe(error),true);}
+   finally{SetBusy(false);RenderProfiles();}
+  }
+  async void CheckIdentity(ProfileDefinition profile){
+   if(busy||demo)return;SetBusy(true);Notice(T("Reading this profile's native backend identity…","در حال بررسی هویت از سرویس اصلی همین پروفایل…"));
+   try{
+    var saved=IdentityReader.ReadSaved(profile.HomePath);if(!saved.Present)throw new AppFailure(T("Open this account and complete sign-in first.","ابتدا اکانت را باز کن و ورود را کامل کن."));
+    runtime.ValidateExecutable(settings.NativeExecutable);
+    var backend=await Task.Run(()=>IdentityReader.ReadBackend(settings.NativeExecutable,profile));
+    if(!backend.Present||!String.Equals(saved.Email,backend.Email,StringComparison.OrdinalIgnoreCase))throw new AppFailure("The native backend identity differs from the saved account. Nothing was switched.");
+    if(!String.IsNullOrEmpty(profile.ExpectedAccountId)&&!Policy.IdentityMatches(profile.ExpectedAccountId,saved.AccountId))throw new AppFailure("This account differs from the profile's pinned identity. Nothing was changed.");
+    if(String.IsNullOrEmpty(profile.ExpectedAccountId)){
+     if(MessageBox.Show(this,T("Use "+saved.Email+" for this profile?","این پروفایل به "+saved.Email+" متصل شود؟"),"AccountWindow",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
+     profile.ExpectedAccountId=saved.AccountId;profile.ExpectedEmail=saved.Email;store.Save(settings);
+    }
+    store.Audit(profile.Id,"identity","backend-matched",0);Notice(T("Native backend identity matches this account. This check did not refresh or export tokens.","هویت سرویس اصلی با این اکانت مطابقت دارد. اطلاعات ورود صادر یا تازه‌سازی نشد."));
+   }catch(Exception error){store.Audit(profile.Id,"identity",error.GetType().Name,0);Notice(Safe(error),true);}finally{SetBusy(false);RenderProfiles();}
+  }
+  static string Safe(Exception error){return error is AppFailure?error.Message:"The operation could not complete. Check the installed app and saved profile. No other account was closed.";}
+  void Import(){if(demo)return;try{var found=runtime.ImportLegacy();int added=0;foreach(var profile in found)if(!settings.Profiles.Any(p=>String.Equals(Policy.Canonical(p.RootPath),Policy.Canonical(profile.RootPath),StringComparison.OrdinalIgnoreCase))){settings.Profiles.Add(profile);added++;}store.Save(settings);RenderProfiles();Notice(T(added+" profiles added by reference. Existing folders and history were not moved.",added+" پروفایل اضافه شد. پوشه‌ها و تاریخچه‌های قبلی جابه‌جا نشدند."));}catch(Exception error){Notice(Safe(error),true);}}
+  void AddAccount(){if(demo)return;string name=Prompt(T("Account name","نام اکانت"));if(String.IsNullOrWhiteSpace(name))return;try{var profile=WindowsRuntime.NewProfile(name.Trim(),store);settings.Profiles.Add(profile);store.Save(settings);RenderProfiles();Switch(profile);}catch(Exception error){Notice(Safe(error),true);}}
+  string Prompt(string caption){using(var dialog=new Form{Text=caption,Size=new Size(400,165),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,BackColor=Canvas,ForeColor=Ink,Font=Font}){var field=new TextBox{Left=20,Top=20,Width=340,MaxLength=60};var ok=Button(T("Continue","ادامه"),true);ok.Left=240;ok.Top=65;ok.DialogResult=DialogResult.OK;dialog.Controls.Add(field);dialog.Controls.Add(ok);dialog.AcceptButton=ok;return dialog.ShowDialog(this)==DialogResult.OK?field.Text:null;}}
+  void ChooseExecutable(){if(demo)return;using(var picker=new OpenFileDialog{Title=T("Select the installed native ChatGPT.exe","فایل برنامهٔ اصلی نصب‌شده را انتخاب کن"),Filter="Native app (ChatGPT.exe)|ChatGPT.exe"}){if(picker.ShowDialog(this)!=DialogResult.OK)return;try{runtime.ValidateExecutable(picker.FileName);settings.NativeExecutable=picker.FileName;store.Save(settings);Notice(T("Native app compatibility marker checked.","گزینهٔ اجرای پروفایل مستقل در برنامهٔ اصلی بررسی شد."));RenderProfiles();}catch(Exception error){Notice(Safe(error),true);}}}
+  void ExportDiagnostics(){using(var picker=new SaveFileDialog{Filter="JSON report|*.json",FileName="AccountWindow-diagnostics.json"}){if(picker.ShowDialog(this)!=DialogResult.OK)return;var report=new{application="AccountWindow",version="0.1.0",utc=DateTime.UtcNow.ToString("o"),profileCount=settings.Profiles.Count,runningWindowCount=processes.Count,lastSwitchWasObserved=lastSelected!=null,nativeExecutablePresent=File.Exists(settings.NativeExecutable),framework=Environment.Version.ToString(),note="No tokens, emails, profile names, local paths, account IDs or chat content are included."};File.WriteAllText(picker.FileName,LocalStore.Json().Serialize(report));Notice(T("A redacted diagnostics report was saved.","گزارش بررسی بدون اطلاعات خصوصی ذخیره شد."));}}
+ }
+}
