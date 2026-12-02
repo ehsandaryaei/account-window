@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 — workspace identity fix
+
+- Accept a changed native workspace when both saved tokens identify the same user and the access token confirms the selected workspace.
+- Preserve the existing account pin and show when the selected workspace differs from the identity token's workspace.
+- Continue blocking inconsistent users or unconfirmed workspaces.
+
 ## 0.1.0 — preview
 
 - Independent C# Windows desktop application; no unofficial launcher or PowerShell runtime dependency.

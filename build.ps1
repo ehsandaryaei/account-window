@@ -11,7 +11,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'AccountWindow.exe.config') -Des
 Write-Output 'Built bin/AccountWindow.exe'
 if($Package){
  $dist=Join-Path $PSScriptRoot 'dist';[void][IO.Directory]::CreateDirectory($dist)
- $zip=Join-Path $dist 'AccountWindow-0.1.0-windows-x64.zip'
+ $zip=Join-Path $dist 'AccountWindow-0.1.1-windows-x64.zip'
  $stage=Join-Path $dist 'portable';[void][IO.Directory]::CreateDirectory($stage)
  foreach($name in @('AccountWindow.exe','AccountWindow.exe.config')){Copy-Item -LiteralPath (Join-Path $out $name) -Destination $stage -Force}
  $docs=@('README.md','README.fa.md','LICENSE','PRIVACY.md','SECURITY.md','CHANGELOG.md')

@@ -6,6 +6,14 @@ class AdapterTests {
  static int failures;static void Test(string name,Action action){try{action();Console.WriteLine("PASS "+name);}catch(Exception e){failures++;Console.WriteLine("FAIL "+name+": "+e.GetType().Name);}}
  static void Assert(bool value){if(!value)throw new Exception("Assertion failed");}
  static string fixture;
+ static string Token(object claims){
+  return "test."+Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(LocalStore.Json().Serialize(claims))).TrimEnd('=').Replace('+','-').Replace('/','_')+".fixture";
+ }
+ static string WorkspaceLogin(string accessSubject,string accessWorkspace,string accessEmail="person@example.com"){
+  var identity=Token(new Dictionary<string,object>{{"sub","user-a"},{"email","person@example.com"},{"https://api.openai.com/auth",new{chatgpt_account_id="a",user_id="u"}}});
+  var access=Token(new Dictionary<string,object>{{"sub",accessSubject},{"https://api.openai.com/profile",new{email=accessEmail}},{"https://api.openai.com/auth",new{chatgpt_account_id=accessWorkspace,user_id="u"}}});
+  return LocalStore.Json().Serialize(new{tokens=new{account_id="other-workspace",id_token=identity,access_token=access}});
+ }
  static string Auth(string account,string email,string claim){
   string payload=Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(LocalStore.Json().Serialize(new Dictionary<string,object>{{"email",email},{"https://api.openai.com/auth",new Dictionary<string,object>{{"chatgpt_account_id",claim}}}}))).TrimEnd('=').Replace('+','-').Replace('/','_');
   return LocalStore.Json().Serialize(new{tokens=new{account_id=account,id_token="test."+payload+".fixture"}});
@@ -23,6 +31,20 @@ class AdapterTests {
    Test("History-location overrides are preserved and blocked",()=>{string config=Path.Combine(profile.HomePath,"config.toml");File.WriteAllText(config,"sqlite_home = \"C:/another-account\"\n");try{new WindowsRuntime(new LocalStore(fixture)).ValidateIdentity(profile);throw new Exception("Not blocked");}catch(AppFailure){Assert(File.ReadAllText(config).Contains("another-account"));}finally{File.Delete(config);}});
    Test("Mismatched token account fields are rejected",()=>{File.WriteAllText(Path.Combine(profile.HomePath,"auth.json"),Auth("a","person@example.com","b"));try{IdentityReader.ReadSaved(profile.HomePath);throw new Exception("Not blocked");}catch(AppFailure){}finally{File.WriteAllText(Path.Combine(profile.HomePath,"auth.json"),Auth("a","person@example.com","a"));}});
    Test("Settings persist profile references without auth tokens",()=>{var local=new LocalStore(Path.Combine(fixture,"settings"));var settings=new AppSettings();settings.Profiles.Add(profile);local.Save(settings);string text=File.ReadAllText(Path.Combine(local.DirectoryPath,"settings.json"));Assert(!text.Contains("id_token")&&!text.Contains("access_token")&&!text.Contains("refresh_token"));Assert(local.Load().Profiles[0].RootPath==profile.RootPath);local.Save(settings);Assert(File.Exists(Path.Combine(local.DirectoryPath,"settings.json.bak")));});
+   string loginPath=Path.Combine(profile.HomePath,"auth.json");
+   Test("The same user can open a different workspace without changing the saved pin",()=>{
+    File.WriteAllText(loginPath,WorkspaceLogin("user-a","other-workspace"));
+    var identity=IdentityReader.ReadSaved(profile.HomePath);
+    Assert(identity.AccountId=="a" && identity.ActiveWorkspaceId=="other-workspace");
+    new WindowsRuntime(new LocalStore(fixture)).ValidateIdentity(profile);
+   });
+   Test("A different user or unconfirmed workspace still blocks switching",()=>{
+    foreach(var login in new[]{WorkspaceLogin("user-b","other-workspace"),WorkspaceLogin("user-a","wrong-workspace"),WorkspaceLogin("user-a","other-workspace","different@example.com")}){
+     File.WriteAllText(loginPath,login);
+     try{IdentityReader.ReadSaved(profile.HomePath);throw new Exception("Not blocked");}catch(AppFailure){}
+    }
+    File.WriteAllText(loginPath,Auth("a","person@example.com","a"));
+   });
    Test("Recovery copy is verified and leaves original login unchanged",()=>{var local=new LocalStore(Path.Combine(fixture,"backup"));string before=File.ReadAllText(Path.Combine(profile.HomePath,"auth.json"));local.BackupLogin(profile);Assert(Directory.GetFiles(local.DirectoryPath,"auth.json",SearchOption.AllDirectories).Length==1);Assert(File.ReadAllText(Path.Combine(profile.HomePath,"auth.json"))==before);});
   }finally{string parent=Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory);if(Path.GetFullPath(fixture).StartsWith(parent,StringComparison.OrdinalIgnoreCase))Directory.Delete(fixture,true);}
   Console.WriteLine("Adapter failures: "+failures);return failures==0?0:1;

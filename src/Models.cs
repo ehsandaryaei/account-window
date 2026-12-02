@@ -18,7 +18,9 @@ namespace AccountWindow {
   public List<ProfileDefinition> Profiles {get;set;}
   public AppSettings(){Version=1;Language="en";Profiles=new List<ProfileDefinition>();}
  }
- public sealed class SavedIdentity {public string AccountId;public string Email;public bool Present;}
+ public sealed class SavedIdentity {public string AccountId;public string ActiveWorkspaceId;public string Email;public bool Present;
+  public bool HasDifferentWorkspace {get{return Present&&!String.Equals(AccountId,ActiveWorkspaceId,StringComparison.Ordinal)&&!String.IsNullOrEmpty(ActiveWorkspaceId);}}
+ }
  public sealed class PreparedWindow {public int ProcessId;public bool Created;public IntPtr Window;}
  public sealed class LocalStore {
   public readonly string DirectoryPath;
