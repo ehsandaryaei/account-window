@@ -58,7 +58,7 @@ No NuGet dependencies or separate .NET SDK are required. On Windows:
 
 The framework C# compiler builds `bin/AccountWindow.exe`. Packaging creates a portable ZIP and `SHA256SUMS.txt` under `dist`.
 
-`ci/windows-build.yml` is a ready-to-enable GitHub Actions template running the same commands on a Windows runner. To enable it, place it at `.github/workflows/build.yml` using a GitHub session allowed to manage workflows. The initial publishing session did not have OAuth `workflow` scope, so remote CI has **not** been run or reported as passing.
+[Windows build](.github/workflows/build.yml) runs the same tests and packaging commands on GitHub Actions for pushes and pull requests. It supports manual runs and uploads the portable ZIP and checksum as an artifact.
 
 For safe UI review, run `bin/AccountWindow.exe --demo`. Demo uses synthetic example identities and cannot launch or inspect real accounts. `--fa` selects Persian. `--import-existing` requests initial reference import.
 

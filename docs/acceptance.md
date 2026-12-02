@@ -28,4 +28,4 @@ One Windows x64 machine; installed native package `OpenAI.Codex_26.1120.6357.0_x
 
 No second Windows machine, native-client upgrade, fresh real-account sign-in, enterprise SSO flow or signed-installer acceptance has been performed. The identity RPC is a local native-backend check, not an independent online account validation. Existing histories with missing rollout files are outside this release's migration scope; no repair or reassignment was attempted. This is a portable unsigned preview, not a general compatibility claim.
 
-GitHub-hosted CI is not enabled: the initial authenticated publishing session lacked OAuth `workflow` scope. The prepared workflow is included at `ci/windows-build.yml`; all automated test results above refer to the local Windows run.
+This record covers the local preview. The [Windows build workflow](../.github/workflows/build.yml) now runs tests and packaging on GitHub Actions for the current branch.
