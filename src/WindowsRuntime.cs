@@ -25,7 +25,14 @@ namespace AccountWindow {
   [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr window,StringBuilder text,int count);
   public static IntPtr FindMainWindow(int processId){
    IntPtr found=IntPtr.Zero;
-   EnumWindows((window,parameter)=>{if(Owner(window)!=processId||Root(window)!=window)return true;var title=new StringBuilder(512);GetWindowText(window,title,title.Capacity);if(title.ToString().IndexOf("ChatGPT",StringComparison.OrdinalIgnoreCase)<0)return true;found=window;return false;},IntPtr.Zero);
+   EnumWindows((window,parameter)=>{
+    if(Owner(window)!=processId||Root(window)!=window||!IsWindowVisible(window))return true;
+    var title=new StringBuilder(512);
+    GetWindowText(window,title,title.Capacity);
+    if(title.ToString().IndexOf("ChatGPT",StringComparison.OrdinalIgnoreCase)<0)return true;
+    found=window;
+    return false;
+   },IntPtr.Zero);
    return found;
   }
   [DllImport("shell32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern IntPtr CommandLineToArgvW(string commandLine,out int count);
@@ -127,8 +134,8 @@ namespace AccountWindow {
      selected=Policy.SelectProcess(MatchingProcesses(profile,executable).ToArray());if(selected<0)throw new AppFailure("Duplicate native processes match this profile.");
      if(selected==0){store.BackupLogin(profile);using(var p=Process.Start(StartInfo(executable,profile)))selected=p.Id;created=true;store.Audit(profile.Id,"launch","started",selected);}
      else if(NativeWindows.FindMainWindow(selected)==IntPtr.Zero){
-      // Electron can destroy its visible window while retaining the tray session.
-      // The exact same user-data-dir forwards startup to that existing instance.
+      // The app may keep a hidden window after Close. Let Electron reopen it
+      // through its single-instance handler so its renderer regains input.
       using(var request=Process.Start(StartInfo(executable,profile))){}store.Audit(profile.Id,"reopen","requested-existing-instance",selected);
      }
      DateTime end=DateTime.UtcNow.AddSeconds(35);IntPtr window=IntPtr.Zero;
@@ -142,7 +149,7 @@ namespace AccountWindow {
   }
   public bool Activate(ProfileDefinition profile,PreparedWindow prepared){
    IntPtr window=prepared.Window;
-   if(!NativeWindows.IsWindow(window)||NativeWindows.Owner(window)!=prepared.ProcessId)throw new AppFailure("The selected window changed. Try switching again.");
+   if(!NativeWindows.IsWindow(window)||!NativeWindows.IsWindowVisible(window)||NativeWindows.Owner(window)!=prepared.ProcessId)throw new AppFailure("The selected window is no longer visible. Try switching again.");
    if(Policy.RequiresRestore(NativeWindows.IsWindowVisible(window),NativeWindows.IsIconic(window)))NativeWindows.ShowWindowAsync(window,9);
    bool already=NativeWindows.Root(NativeWindows.GetForegroundWindow())==window;
    bool accepted=already||NativeWindows.SetForegroundWindow(window);

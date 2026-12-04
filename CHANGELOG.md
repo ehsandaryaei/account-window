@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3 — reopen closed windows through ChatGPT/Codex
+
+- Forward reopening to the existing native instance when its window is hidden after closing.
+- Wait for a visible window before activating it. Keep direct Windows restoration for visible minimized windows.
+
 ## 0.1.2 — Windows app discovery
 
 - Rediscover the registered ChatGPT/Codex app when a Windows update invalidates its saved installation path.

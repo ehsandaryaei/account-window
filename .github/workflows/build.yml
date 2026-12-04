@@ -20,5 +20,5 @@ jobs:
         with:
           name: AccountWindow-windows-x64
           path: |
-            dist/AccountWindow-0.1.2-windows-x64.zip
+            dist/AccountWindow-0.1.3-windows-x64.zip
             dist/SHA256SUMS.txt

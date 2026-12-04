@@ -12,7 +12,7 @@ Independent, unofficial software. Not affiliated with or endorsed by OpenAI. No 
 
 ## Why this exists
 
-Switching is unreliable when a launcher assumes a running process has a visible window, or reports success after Windows denies foreground activation. AccountWindow finds hidden native windows, restores minimized or tray-hidden windows, matches the exact profile startup argument and verifies the actual foreground window and process before reporting success.
+AccountWindow restores minimized windows and asks ChatGPT/Codex to reopen windows hidden after closing. It matches the exact profile startup argument and verifies the foreground window and process before reporting success.
 
 ## Use the portable preview
 

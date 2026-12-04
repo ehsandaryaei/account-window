@@ -10,7 +10,8 @@ class CoreTests {
   Test("A different foreground window is never success",()=>Eq(Policy.ActivationVerified(new IntPtr(10),new IntPtr(11),true),false));
   Test("A zero window is never success",()=>Eq(Policy.ActivationVerified(IntPtr.Zero,IntPtr.Zero,true),false));
   Test("Accepted activation with matching foreground succeeds",()=>Eq(Policy.ActivationVerified(new IntPtr(10),new IntPtr(10),true),true));
-  Test("Hidden tray windows must be shown before activation",()=>Eq(Policy.RequiresRestore(false,false),true));
+  Test("Hidden tray windows must not be restored directly by Windows",()=>Eq(Policy.RequiresRestore(false,false),false));
+  Test("Even hidden iconic windows must reopen through the native app",()=>Eq(Policy.RequiresRestore(false,true),false));
   Test("Minimized windows must be restored",()=>Eq(Policy.RequiresRestore(true,true),true));
   Test("Visible normal windows need no restore",()=>Eq(Policy.RequiresRestore(true,false),false));
   Test("Exact quoted profile path matches",()=>Eq(Policy.MatchesProfile(new[]{"app.exe","--user-data-dir=C:\\profiles\\account one\\desktop"},"C:\\profiles\\account one\\desktop"),true));

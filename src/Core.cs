@@ -4,7 +4,7 @@ using System.IO;
 namespace AccountWindow {
  public static class Policy {
   public static bool ActivationVerified(IntPtr target,IntPtr foreground,bool accepted){return accepted && target!=IntPtr.Zero && target==foreground;}
-  public static bool RequiresRestore(bool visible,bool minimized){return !visible||minimized;}
+  public static bool RequiresRestore(bool visible,bool minimized){return visible&&minimized;}
   public static string Canonical(string path){return Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);}
   public static bool MatchesProfile(string[] args,string desktop){
    string found=null;int count=0;
