@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 — Windows app discovery
+
+- Rediscover the registered ChatGPT/Codex app when a Windows update invalidates its saved installation path.
+- Check the full app layout at startup and when opening an account or checking its identity.
+
 ## 0.1.1 — workspace identity fix
 
 - Accept a changed native workspace when both saved tokens identify the same user and the access token confirms the selected workspace.

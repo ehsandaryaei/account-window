@@ -61,7 +61,7 @@ namespace AccountWindow {
    using(var p=Process.Start(info)){
     p.ErrorDataReceived+=(s,e)=>{};p.BeginErrorReadLine();
     try{
-     Send(p,new{id=1,method="initialize",@params=new{clientInfo=new{name="account_window_identity_check",version="0.1.1"},capabilities=new{}}});Response(p,1);
+     Send(p,new{id=1,method="initialize",@params=new{clientInfo=new{name="account_window_identity_check",version="0.1.2"},capabilities=new{}}});Response(p,1);
      Send(p,new{method="initialized",@params=new{}});Send(p,new{id=2,method="account/read",@params=new{refreshToken=false}});
      var response=Response(p,2);object v;if(response.ContainsKey("error"))throw new AppFailure("The native identity check was not available. Open this account to finish signing in.");
      var result=response.TryGetValue("result",out v)?Map(v):new Dictionary<string,object>();var account=result.TryGetValue("account",out v)?Map(v):new Dictionary<string,object>();

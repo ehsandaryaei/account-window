@@ -46,11 +46,20 @@ namespace AccountWindow {
    language=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=95,BackColor=Surface,ForeColor=Ink,Margin=new Padding(8,4,0,0)};language.Items.AddRange(new object[]{"English","فارسی"});language.SelectedIndex=Persian?1:0;language.SelectedIndexChanged+=(s,e)=>{settings.Language=language.SelectedIndex==1?"fa":"en";if(!demo)store.Save(settings);Controls.Clear();Build();RenderProfiles();};tools.Controls.Add(language);
    cards=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoScroll=true,WrapContents=true,Padding=new Padding(0,10,0,0),BackColor=Canvas};shell.Controls.Add(cards,0,2);cards.Resize+=(s,e)=>LayoutCards();
    notice=Label(T("Choose an account to open its own window. Other accounts stay open.","اکانت را انتخاب کن؛ پنجرهٔ همان حساب باز یا فعال می‌شود و حساب‌های دیگر باز می‌مانند."),new Font("Segoe UI",16,FontStyle.Regular,GraphicsUnit.Pixel),Muted);notice.Dock=DockStyle.Fill;notice.Padding=new Padding(12);notice.BackColor=Surface;notice.TextAlign=Persian?ContentAlignment.MiddleRight:ContentAlignment.MiddleLeft;notice.RightToLeft=Persian?RightToLeft.Yes:RightToLeft.No;shell.Controls.Add(notice,0,3);
-   var footer=Label(T("LOCAL ONLY  ·  No history merging  ·  Independent launcher  ·  Preview 0.1.1","اجرای محلی  ·  بدون ادغام تاریخچه  ·  لانچر مستقل  ·  نسخهٔ آزمایشی ۰٫۱٫۱"),new Font("Segoe UI",12,FontStyle.Regular,GraphicsUnit.Pixel),Muted);footer.Dock=DockStyle.Fill;footer.TextAlign=ContentAlignment.BottomLeft;shell.Controls.Add(footer,0,4);
+   var footer=Label(T("LOCAL ONLY  ·  No history merging  ·  Independent launcher  ·  Preview 0.1.2","اجرای محلی  ·  بدون ادغام تاریخچه  ·  لانچر مستقل  ·  نسخهٔ آزمایشی ۰٫۱٫۲"),new Font("Segoe UI",12,FontStyle.Regular,GraphicsUnit.Pixel),Muted);footer.Dock=DockStyle.Fill;footer.TextAlign=ContentAlignment.BottomLeft;shell.Controls.Add(footer,0,4);
   }
   void LayoutCards(){int width=cards.ClientSize.Width-SystemInformation.VerticalScrollBarWidth-12;bool two=width>=760;foreach(Control card in cards.Controls)card.Width=two?(width-16)/2:width;}
   void UpdateCounter(){counter.Text=T(settings.Profiles.Count+" accounts · "+processes.Count+" windows",settings.Profiles.Count+" اکانت · "+processes.Count+" پنجره");}
   void Notice(string text,bool error=false){notice.Text=text;notice.ForeColor=error?Color.FromArgb(255,176,158):Mint;}
+  string ResolveNativeExecutable(){
+   var executable=WindowsRuntime.ResolveExecutable(settings.NativeExecutable,WindowsRuntime.DiscoverExecutable);
+   if(String.IsNullOrEmpty(executable))throw new AppFailure(T("ChatGPT/Codex was not found. Use Tools → Choose native app to select it.","ChatGPT/Codex پیدا نشد. از ابزارها ← انتخاب برنامهٔ اصلی مسیر نصب را انتخاب کن."));
+   if(!String.Equals(settings.NativeExecutable,executable,StringComparison.OrdinalIgnoreCase)){
+    settings.NativeExecutable=executable;
+    store.Save(settings);
+   }
+   return executable;
+  }
   void SetBusy(bool value){busy=value;add.Enabled=import.Enabled=refresh.Enabled=choose.Enabled=diagnostics.Enabled=language.Enabled=!value;foreach(Control card in cards.Controls)foreach(Control c in card.Controls)if(c is Button)c.Enabled=!value;}
   public void RenderProfiles(){
    if(busy)return;cards.SuspendLayout();foreach(Control old in cards.Controls.Cast<Control>().ToArray())old.Dispose();cards.Controls.Clear();processes.Clear();
@@ -75,8 +84,8 @@ namespace AccountWindow {
    if(busy)return;if(demo){Notice(T("Demo only — no real account was opened.","نسخهٔ نمایشی است؛ هیچ اکانتی باز نشد."));return;}
    SetBusy(true);Notice(T("Preparing "+profile.Name+"…","در حال آماده‌کردن "+profile.Name+"…"));store.Audit(profile.Id,"switch","requested",0);
    try{
-    if(String.IsNullOrEmpty(settings.NativeExecutable))throw new AppFailure(T("Choose the installed native app first.","ابتدا برنامهٔ اصلی نصب‌شده را انتخاب کن."));
-    var prepared=await Task.Run(()=>runtime.Prepare(profile,settings.NativeExecutable));
+    string executable=ResolveNativeExecutable();
+    var prepared=await Task.Run(()=>runtime.Prepare(profile,executable));
     // This continuation executes on the UI thread receiving the user's click.
     bool activated=runtime.Activate(profile,prepared);processes[profile.Id]=prepared.ProcessId;
     if(!activated)Notice(T("The account window is ready, but Windows did not let it move to the front. Click Switch again while AccountWindow is selected.","پنجرهٔ اکانت آماده است، اما ویندوز اجازهٔ جلوآمدن نداد. در همین برنامه دوباره سوییچ را بزن."),true);
@@ -88,8 +97,9 @@ namespace AccountWindow {
    if(busy||demo)return;SetBusy(true);Notice(T("Reading this profile's native backend identity…","در حال بررسی هویت از سرویس اصلی همین پروفایل…"));
    try{
     var saved=IdentityReader.ReadSaved(profile.HomePath);if(!saved.Present)throw new AppFailure(T("Open this account and complete sign-in first.","ابتدا اکانت را باز کن و ورود را کامل کن."));
-    runtime.ValidateExecutable(settings.NativeExecutable);
-    var backend=await Task.Run(()=>IdentityReader.ReadBackend(settings.NativeExecutable,profile));
+    string executable=ResolveNativeExecutable();
+    runtime.ValidateExecutable(executable);
+    var backend=await Task.Run(()=>IdentityReader.ReadBackend(executable,profile));
     if(!backend.Present||!String.Equals(saved.Email,backend.Email,StringComparison.OrdinalIgnoreCase))throw new AppFailure("The native backend identity differs from the saved account. Nothing was switched.");
     if(!String.IsNullOrEmpty(profile.ExpectedAccountId)&&!Policy.IdentityMatches(profile.ExpectedAccountId,saved.AccountId))throw new AppFailure("This account differs from the profile's pinned identity. Nothing was changed.");
     if(String.IsNullOrEmpty(profile.ExpectedAccountId)){
@@ -104,6 +114,6 @@ namespace AccountWindow {
   void AddAccount(){if(demo)return;string name=Prompt(T("Account name","نام اکانت"));if(String.IsNullOrWhiteSpace(name))return;try{var profile=WindowsRuntime.NewProfile(name.Trim(),store);settings.Profiles.Add(profile);store.Save(settings);RenderProfiles();Switch(profile);}catch(Exception error){Notice(Safe(error),true);}}
   string Prompt(string caption){using(var dialog=new Form{Text=caption,Size=new Size(400,165),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,BackColor=Canvas,ForeColor=Ink,Font=Font}){var field=new TextBox{Left=20,Top=20,Width=340,MaxLength=60};var ok=Button(T("Continue","ادامه"),true);ok.Left=240;ok.Top=65;ok.DialogResult=DialogResult.OK;dialog.Controls.Add(field);dialog.Controls.Add(ok);dialog.AcceptButton=ok;return dialog.ShowDialog(this)==DialogResult.OK?field.Text:null;}}
   void ChooseExecutable(){if(demo)return;using(var picker=new OpenFileDialog{Title=T("Select the installed native ChatGPT.exe","فایل برنامهٔ اصلی نصب‌شده را انتخاب کن"),Filter="Native app (ChatGPT.exe)|ChatGPT.exe"}){if(picker.ShowDialog(this)!=DialogResult.OK)return;try{runtime.ValidateExecutable(picker.FileName);settings.NativeExecutable=picker.FileName;store.Save(settings);Notice(T("Native app compatibility marker checked.","گزینهٔ اجرای پروفایل مستقل در برنامهٔ اصلی بررسی شد."));RenderProfiles();}catch(Exception error){Notice(Safe(error),true);}}}
-  void ExportDiagnostics(){using(var picker=new SaveFileDialog{Filter="JSON report|*.json",FileName="AccountWindow-diagnostics.json"}){if(picker.ShowDialog(this)!=DialogResult.OK)return;var report=new{application="AccountWindow",version="0.1.1",utc=DateTime.UtcNow.ToString("o"),profileCount=settings.Profiles.Count,runningWindowCount=processes.Count,lastSwitchWasObserved=lastSelected!=null,nativeExecutablePresent=File.Exists(settings.NativeExecutable),framework=Environment.Version.ToString(),note="No tokens, emails, profile names, local paths, account IDs or chat content are included."};File.WriteAllText(picker.FileName,LocalStore.Json().Serialize(report));Notice(T("A redacted diagnostics report was saved.","گزارش بررسی بدون اطلاعات خصوصی ذخیره شد."));}}
+  void ExportDiagnostics(){using(var picker=new SaveFileDialog{Filter="JSON report|*.json",FileName="AccountWindow-diagnostics.json"}){if(picker.ShowDialog(this)!=DialogResult.OK)return;var report=new{application="AccountWindow",version="0.1.2",utc=DateTime.UtcNow.ToString("o"),profileCount=settings.Profiles.Count,runningWindowCount=processes.Count,lastSwitchWasObserved=lastSelected!=null,nativeExecutablePresent=File.Exists(settings.NativeExecutable),framework=Environment.Version.ToString(),note="No tokens, emails, profile names, local paths, account IDs or chat content are included."};File.WriteAllText(picker.FileName,LocalStore.Json().Serialize(report));Notice(T("A redacted diagnostics report was saved.","گزارش بررسی بدون اطلاعات خصوصی ذخیره شد."));}}
  }
 }

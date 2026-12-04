@@ -38,7 +38,48 @@ namespace AccountWindow {
   readonly LocalStore store;
   string compatibilityKey;
   public WindowsRuntime(LocalStore local){store=local;}
+  public static string ResolveExecutable(string savedPath,Func<string> discover){
+   if(HasLayout(savedPath))return savedPath;
+   string discovered=discover();
+   return HasLayout(discovered)?discovered:null;
+  }
+  [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+  static extern int GetPackagesByPackageFamily(string family,ref uint count,IntPtr names,ref uint length,IntPtr buffer);
+  [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+  static extern int GetPackagePathByFullName(string name,ref uint length,StringBuilder path);
+  static string DiscoverRegisteredExecutable(){
+   const string family="OpenAI.Codex_2p2nqsd0c76g0";
+   const int insufficientBuffer=122;
+   uint count=0,length=0;
+   if(GetPackagesByPackageFamily(family,ref count,IntPtr.Zero,ref length,IntPtr.Zero)!=insufficientBuffer)return null;
+   IntPtr names=Marshal.AllocHGlobal(checked((int)count*IntPtr.Size));
+   try{
+    IntPtr buffer=Marshal.AllocHGlobal(checked((int)length*2));
+    try{
+     if(GetPackagesByPackageFamily(family,ref count,names,ref length,buffer)!=0)return null;
+     string bestPath=null;
+     Version bestVersion=null;
+     for(int i=0;i<count;i++){
+      string name=Marshal.PtrToStringUni(Marshal.ReadIntPtr(names,i*IntPtr.Size));
+      var fields=name.Split('_');
+      Version version;
+      if(fields.Length<2||!Version.TryParse(fields[1],out version)||(bestVersion!=null&&version<=bestVersion))continue;
+      uint size=0;
+      if(GetPackagePathByFullName(name,ref size,null)!=insufficientBuffer)continue;
+      var root=new StringBuilder(checked((int)size));
+      if(GetPackagePathByFullName(name,ref size,root)!=0)continue;
+      string path=Path.Combine(root.ToString(),"app","ChatGPT.exe");
+      if(!HasLayout(path))continue;
+      bestPath=path;
+      bestVersion=version;
+     }
+     return bestPath;
+    }finally{Marshal.FreeHGlobal(buffer);}
+   }finally{Marshal.FreeHGlobal(names);}
+  }
   public static string DiscoverExecutable(){
+   string registered=DiscoverRegisteredExecutable();
+   if(registered!=null)return registered;
    foreach(var p in Process.GetProcessesByName("ChatGPT")){using(p){try{string path=p.MainModule.FileName;if(HasLayout(path))return path;}catch{}}}
    string apps=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"WindowsApps");
    try{foreach(string dir in Directory.GetDirectories(apps,"OpenAI.Codex_*").OrderByDescending(x=>x)){
@@ -47,7 +88,7 @@ namespace AccountWindow {
   }
   static bool HasLayout(string path){return !String.IsNullOrEmpty(path)&&Path.GetFileName(path).Equals("ChatGPT.exe",StringComparison.OrdinalIgnoreCase)&&File.Exists(path)&&File.Exists(Path.Combine(Path.GetDirectoryName(path),"resources","codex.exe"))&&File.Exists(Path.Combine(Path.GetDirectoryName(path),"resources","app.asar"));}
   public void ValidateExecutable(string path){
-   if(!HasLayout(path))throw new AppFailure("Choose the installed native ChatGPT.exe with resources/codex.exe alongside it.");
+   if(!HasLayout(path))throw new AppFailure("Could not locate a complete ChatGPT/Codex installation. Use Tools → Choose native app to select it.");
    string archive=Path.Combine(Path.GetDirectoryName(path),"resources","app.asar");var info=new FileInfo(archive);string key=path+info.Length+info.LastWriteTimeUtc.Ticks;
    if(key==compatibilityKey)return;
    bool found=false;using(var file=File.OpenRead(archive)){byte[] buffer=new byte[1024*1024];string tail="";int size;while((size=file.Read(buffer,0,buffer.Length))>0){string text=tail+Encoding.ASCII.GetString(buffer,0,size);if(text.Contains("CODEX_ELECTRON_USER_DATA_PATH")){found=true;break;}tail=text.Substring(Math.Max(0,text.Length-64));}}

@@ -23,6 +23,17 @@ class AdapterTests {
   try{
    var profile=new ProfileDefinition{Id="fixture",Name="Test",RootPath=Path.Combine(fixture,"profile"),ExpectedAccountId="a",ExpectedEmail="person@example.com"};Directory.CreateDirectory(profile.HomePath);Directory.CreateDirectory(profile.DesktopPath);
    Test("Windows command-line parsing preserves quoted spaces",()=>{var args=NativeWindows.Arguments("\"C:\\app\\ChatGPT.exe\" --user-data-dir=\"C:\\profile with spaces\\desktop\"");Assert(Policy.MatchesProfile(args,"C:\\profile with spaces\\desktop"));});
+   Test("Stale native executable is replaced even if the old exe still exists",()=>{
+    var previous=Path.Combine(fixture,"old","ChatGPT.exe");
+    Directory.CreateDirectory(Path.GetDirectoryName(previous));File.WriteAllText(previous,"");
+    var current=Path.Combine(fixture,"current","ChatGPT.exe");
+    string resources=Path.Combine(Path.GetDirectoryName(current),"resources");
+    Directory.CreateDirectory(resources);File.WriteAllText(current,"");
+    File.WriteAllText(Path.Combine(resources,"codex.exe"),"");File.WriteAllText(Path.Combine(resources,"app.asar"),"");
+    Assert(WindowsRuntime.ResolveExecutable(previous,()=>current)==current);
+    Assert(WindowsRuntime.ResolveExecutable(current,()=>{throw new Exception("Valid path rediscovered");})==current);
+    Assert(WindowsRuntime.ResolveExecutable(previous,()=>previous)==null);
+   });
    Test("Native process launch uses separate home, database and desktop",()=>{var start=WindowsRuntime.StartInfo("C:\\app\\ChatGPT.exe",profile);Assert(!start.UseShellExecute);Assert(start.EnvironmentVariables["CODEX_HOME"]==profile.HomePath);Assert(start.EnvironmentVariables["CODEX_SQLITE_HOME"]==profile.HomePath);Assert(start.EnvironmentVariables["CODEX_ELECTRON_USER_DATA_PATH"]==profile.DesktopPath);Assert(Policy.MatchesProfile(NativeWindows.Arguments("\""+start.FileName+"\" "+start.Arguments),profile.DesktopPath));});
    Test("Missing saved login is a signed-out state",()=>Assert(!IdentityReader.ReadSaved(profile.HomePath).Present));
    File.WriteAllText(Path.Combine(profile.HomePath,"auth.json"),Auth("a","person@example.com","a"));

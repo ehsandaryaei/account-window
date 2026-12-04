@@ -6,8 +6,8 @@ using System.Windows.Forms;
 using System.Reflection;
 [assembly:AssemblyTitle("AccountWindow")]
 [assembly:AssemblyDescription("Independent Windows account window switcher")]
-[assembly:AssemblyVersion("0.1.1.0")]
-[assembly:AssemblyFileVersion("0.1.1.0")]
+[assembly:AssemblyVersion("0.1.2.0")]
+[assembly:AssemblyFileVersion("0.1.2.0")]
 namespace AccountWindow {
  static class Program {
   [STAThread] static int Main(string[] args){
@@ -16,12 +16,12 @@ namespace AccountWindow {
    try{
     var store=new LocalStore();var settings=demo?new AppSettings():store.Load();
     if(demo){settings.Profiles.Add(new ProfileDefinition{Id="demo-work",Name="Work account",ExpectedEmail="work@example.com",ExpectedAccountId="demo-work"});settings.Profiles.Add(new ProfileDefinition{Id="demo-personal",Name="Personal account",ExpectedEmail="personal@example.com",ExpectedAccountId="demo-personal"});}
-    else {if(String.IsNullOrEmpty(settings.NativeExecutable)||!File.Exists(settings.NativeExecutable))settings.NativeExecutable=WindowsRuntime.DiscoverExecutable();
+    else {settings.NativeExecutable=WindowsRuntime.ResolveExecutable(settings.NativeExecutable,WindowsRuntime.DiscoverExecutable);
      if(args.Contains("--import-existing")){var runtime=new WindowsRuntime(store);foreach(var profile in runtime.ImportLegacy())if(!settings.Profiles.Any(p=>String.Equals(Policy.Canonical(p.RootPath),Policy.Canonical(profile.RootPath),StringComparison.OrdinalIgnoreCase)))settings.Profiles.Add(profile);}
     }
     if(args.Contains("--fa"))settings.Language="fa";
     if(args.Contains("--diagnose")){
-     Console.WriteLine(LocalStore.Json().Serialize(new{version="0.1.1",profileCount=settings.Profiles.Count,nativeFound=!String.IsNullOrEmpty(settings.NativeExecutable),cachedIdentitiesMatch=settings.Profiles.All(p=>Policy.IdentityMatches(p.ExpectedAccountId,IdentityReader.ReadSaved(p.HomePath).AccountId))}));return 0;
+     Console.WriteLine(LocalStore.Json().Serialize(new{version="0.1.2",profileCount=settings.Profiles.Count,nativeFound=!String.IsNullOrEmpty(settings.NativeExecutable),cachedIdentitiesMatch=settings.Profiles.All(p=>Policy.IdentityMatches(p.ExpectedAccountId,IdentityReader.ReadSaved(p.HomePath).AccountId))}));return 0;
     }
     bool first;using(var mutex=new Mutex(true,demo?"Local\\AccountWindow.Demo":"Local\\AccountWindow.Main",out first))using(var show=new EventWaitHandle(false,EventResetMode.AutoReset,demo?"Local\\AccountWindow.Demo.Show":"Local\\AccountWindow.Main.Show")){
      if(!first){show.Set();return 0;}
