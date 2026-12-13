@@ -46,9 +46,8 @@ namespace AccountWindow {
   string compatibilityKey;
   public WindowsRuntime(LocalStore local){store=local;}
   public static string ResolveExecutable(string savedPath,Func<string> discover){
-   if(HasLayout(savedPath))return savedPath;
    string discovered=discover();
-   return HasLayout(discovered)?discovered:null;
+   return HasLayout(discovered)?discovered:HasLayout(savedPath)?savedPath:null;
   }
   [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
   static extern int GetPackagesByPackageFamily(string family,ref uint count,IntPtr names,ref uint length,IntPtr buffer);
@@ -94,8 +93,8 @@ namespace AccountWindow {
    }}catch(UnauthorizedAccessException){}return null;
   }
   static bool HasLayout(string path){return !String.IsNullOrEmpty(path)&&Path.GetFileName(path).Equals("ChatGPT.exe",StringComparison.OrdinalIgnoreCase)&&File.Exists(path)&&File.Exists(Path.Combine(Path.GetDirectoryName(path),"resources","codex.exe"))&&File.Exists(Path.Combine(Path.GetDirectoryName(path),"resources","app.asar"));}
-  public void ValidateExecutable(string path){
-   if(!HasLayout(path))throw new AppFailure("Could not locate a complete ChatGPT/Codex installation. Use Tools → Choose native app to select it.");
+  public void ValidateExecutable(string path,bool reopening=false){
+   if(!(reopening ? File.Exists(path)&&File.Exists(Path.Combine(Path.GetDirectoryName(path),"resources","app.asar")) : HasLayout(path)))throw new AppFailure("Could not locate a complete ChatGPT/Codex installation. Use Tools → Choose native app to select it.");
    string archive=Path.Combine(Path.GetDirectoryName(path),"resources","app.asar");var info=new FileInfo(archive);string key=path+info.Length+info.LastWriteTimeUtc.Ticks;
    if(key==compatibilityKey)return;
    bool found=false;using(var file=File.OpenRead(archive)){byte[] buffer=new byte[1024*1024];string tail="";int size;while((size=file.Read(buffer,0,buffer.Length))>0){string text=tail+Encoding.ASCII.GetString(buffer,0,size);if(text.Contains("CODEX_ELECTRON_USER_DATA_PATH")){found=true;break;}tail=text.Substring(Math.Max(0,text.Length-64));}}
@@ -111,7 +110,7 @@ namespace AccountWindow {
     query.Options.Timeout=TimeSpan.FromSeconds(5);
     using(var results=query.Get())foreach(ManagementObject row in results){using(row){string cmd=row["CommandLine"] as string,path=row["ExecutablePath"] as string;if(String.IsNullOrEmpty(cmd)||String.IsNullOrEmpty(path))continue;
      if(!Policy.MatchesProfile(NativeWindows.Arguments(cmd),profile.DesktopPath))continue;
-     if(!String.Equals(Policy.Canonical(path),Policy.Canonical(executable),StringComparison.OrdinalIgnoreCase))throw new AppFailure("This profile is already running under another native app version. Finish that session before changing its executable.");
+     if(!Policy.SameNativeApp(path,executable))throw new AppFailure("An unrecognized executable is using this profile. Nothing was launched or closed.");
      ids.Add(Convert.ToInt32(row["ProcessId"]));
     }}
    }return ids;
@@ -136,7 +135,12 @@ namespace AccountWindow {
      else if(NativeWindows.FindMainWindow(selected)==IntPtr.Zero){
       // The app may keep a hidden window after Close. Let Electron reopen it
       // through its single-instance handler so its renderer regains input.
-      using(var request=Process.Start(StartInfo(executable,profile))){}store.Audit(profile.Id,"reopen","requested-existing-instance",selected);
+      string runningExecutable;
+      using(var running=Process.GetProcessById(selected))runningExecutable=running.MainModule.FileName;
+      if(!Policy.SameNativeApp(runningExecutable,executable))throw new AppFailure("The running profile executable changed. Try again.");
+      // Reopen through that instance's version, never migrate a live profile.
+      ValidateExecutable(runningExecutable,true);
+      using(var request=Process.Start(StartInfo(runningExecutable,profile))){}store.Audit(profile.Id,"reopen","requested-existing-instance",selected);
      }
      DateTime end=DateTime.UtcNow.AddSeconds(35);IntPtr window=IntPtr.Zero;
      while(DateTime.UtcNow<end){using(var process=Process.GetProcessById(selected)){if(process.HasExited)throw new AppFailure("The native app closed before its window was ready.");window=NativeWindows.FindMainWindow(selected);}

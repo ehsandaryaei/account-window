@@ -15,6 +15,18 @@ namespace AccountWindow {
    }
    try{return count==1 && Path.IsPathRooted(found) && String.Equals(Canonical(found),Canonical(desktop),StringComparison.OrdinalIgnoreCase);}catch{return false;}
   }
+  public static bool SameNativeApp(string running,string selected){
+   try{
+    if(String.Equals(Canonical(running),Canonical(selected),StringComparison.OrdinalIgnoreCase))return true;
+    string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"WindowsApps")+Path.DirectorySeparatorChar;
+    string pattern=@"^OpenAI\.Codex_[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+_x64__2p2nqsd0c76g0\\app\\ChatGPT\.exe$";
+    foreach(string path in new[]{running,selected}){
+     string full=Canonical(path);
+     if(!full.StartsWith(root,StringComparison.OrdinalIgnoreCase)||!System.Text.RegularExpressions.Regex.IsMatch(full.Substring(root.Length),pattern,System.Text.RegularExpressions.RegexOptions.IgnoreCase))return false;
+    }
+    return true;
+   }catch{return false;}
+  }
   public static int SelectProcess(int[] ids){return ids.Length>1?-1:ids.Length==1?ids[0]:0;}
   public static bool IdentityMatches(string expected,string actual){return !String.IsNullOrWhiteSpace(expected) && !String.IsNullOrWhiteSpace(actual) && String.Equals(expected,actual,StringComparison.Ordinal);}
   public static Dictionary<string,string> IsolatedEnvironment(IDictionary<string,string> inherited,string home,string desktop){

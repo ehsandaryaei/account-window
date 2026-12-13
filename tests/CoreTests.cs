@@ -29,6 +29,16 @@ class CoreTests {
     var env=Policy.IsolatedEnvironment(new Dictionary<string,string>{{"PATH","normal"},{"CODEX_ACCESS_TOKEN","secret"},{"ELECTRON_RUN_AS_NODE","1"},{"OPENAI_API_KEY","secret"},{"OPENAI_ACCESS_TOKEN","secret"}},"C:\\private\\codex","C:\\private\\desktop");
     Eq(env.ContainsKey("CODEX_ACCESS_TOKEN"),false);Eq(env.ContainsKey("OPENAI_API_KEY"),false);Eq(env.ContainsKey("OPENAI_ACCESS_TOKEN"),false);Eq(env.ContainsKey("ELECTRON_RUN_AS_NODE"),false);Eq(env["CODEX_HOME"],"C:\\private\\codex");Eq(env["CODEX_SQLITE_HOME"],"C:\\private\\codex");Eq(env["CODEX_ELECTRON_USER_DATA_PATH"],"C:\\private\\desktop");Eq(env["PATH"],"normal");
   });
+  Test("Updates reuse only the same Windows package family",()=>{
+   string root=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"WindowsApps");
+   string old=System.IO.Path.Combine(root,@"OpenAI.Codex_26.1201.5006.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe");
+   string current=System.IO.Path.Combine(root,@"OpenAI.Codex_26.1209.5187.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe");
+   Eq(Policy.SameNativeApp(old,current),true);
+   Eq(Policy.SameNativeApp(old,old),true);
+   Eq(Policy.SameNativeApp(@"C:\untrusted\ChatGPT.exe",current),false);
+   Eq(Policy.SameNativeApp(old.Replace("2p2nqsd0c76g0","otherpublisher"),current),false);
+   Eq(Policy.SameNativeApp(old.Replace("WindowsApps", "WindowsApps-copy"),current),false);
+  });
   Console.WriteLine("Failures: "+failures);return failures==0?0:1;
  }
 }

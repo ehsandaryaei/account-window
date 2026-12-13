@@ -29,3 +29,10 @@ One Windows x64 machine; installed native package `OpenAI.Codex_26.1120.6357.0_x
 No second Windows machine, native-client upgrade, fresh real-account sign-in, enterprise SSO flow or signed-installer acceptance has been performed. The identity RPC is a local native-backend check, not an independent online account validation. Existing histories with missing rollout files are outside this release's migration scope; no repair or reassignment was attempted. This is a portable unsigned preview, not a general compatibility claim.
 
 This record covers the local preview. The [Windows build workflow](../.github/workflows/build.yml) now runs tests and packaging on GitHub Actions for the current branch.
+
+## 0.1.4 update acceptance — 2026-12-13
+
+- 21 policy checks and 13 Windows adapter checks passed; portable x64 package built.
+- Live test used an existing personal window under package 26.1201.5006.0 alongside a work window under 26.1209.5187.0. Both original main processes were reused, with visible window handles and Created=false. The hidden personal window reopened via its running version despite the old package backend having been removed.
+- SHA-256 of both profiles' login and configuration files was unchanged before/after this check. No profile/history file was edited, copied or migrated by the test. Active native clients may write their own normal session state.
+- No forced native shutdown or real-account fresh launch was tested; the current-version selection and isolated launch routing were verified with fixtures. Foreground activation still follows Windows policy.

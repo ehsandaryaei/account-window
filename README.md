@@ -81,3 +81,7 @@ Windows can legitimately deny foreground changes. AccountWindow honors that rest
 ## License
 
 MIT. OpenAI and its product names remain their respective owners' trademarks.
+
+## Native app updates
+
+After an update, existing account windows are reused even if they still run the previous Windows Store package. Hidden windows reopen through their own running version. After you fully quit that account, its next launch uses the currently registered app. AccountWindow does not force accounts to quit or migrate their profile data. If Windows has removed the old executable or its desktop resources, finish and quit that account manually before reopening it.

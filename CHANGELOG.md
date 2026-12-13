@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4 — live profiles across native app updates
+
+- Activate existing profile windows across Windows Store package version changes.
+- Reopen hidden windows through their running app version; use the current registered app for new sessions.
+- Prefer the current installation even while an older complete package remains on disk.
+- Keep exact profile matching, package-family validation, identity pins and duplicate-process protection. No profile migration, history edits or forced process shutdown.
+
 ## 0.1.3 — reopen closed windows through ChatGPT/Codex
 
 - Forward reopening to the existing native instance when its window is hidden after closing.

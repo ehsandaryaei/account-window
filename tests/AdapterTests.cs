@@ -31,8 +31,19 @@ class AdapterTests {
     Directory.CreateDirectory(resources);File.WriteAllText(current,"");
     File.WriteAllText(Path.Combine(resources,"codex.exe"),"");File.WriteAllText(Path.Combine(resources,"app.asar"),"");
     Assert(WindowsRuntime.ResolveExecutable(previous,()=>current)==current);
-    Assert(WindowsRuntime.ResolveExecutable(current,()=>{throw new Exception("Valid path rediscovered");})==current);
-    Assert(WindowsRuntime.ResolveExecutable(previous,()=>previous)==null);
+    Assert(WindowsRuntime.ResolveExecutable(current,()=>null)==current);
+    Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(previous),"resources"));
+    File.WriteAllText(Path.Combine(Path.GetDirectoryName(previous),"resources","codex.exe"),"");
+    File.WriteAllText(Path.Combine(Path.GetDirectoryName(previous),"resources","app.asar"),"");
+    Assert(WindowsRuntime.ResolveExecutable(previous,()=>current)==current);
+    Assert(WindowsRuntime.ResolveExecutable("missing",()=>"missing")==null);
+   });
+   Test("Retired package can reopen without its removed backend but cannot start a fresh session",()=>{
+    string exe=Path.Combine(fixture,"retired","ChatGPT.exe");
+    Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(exe),"resources"));File.WriteAllText(exe,"");
+    File.WriteAllText(Path.Combine(Path.GetDirectoryName(exe),"resources","app.asar"),"CODEX_ELECTRON_USER_DATA_PATH");
+    var runtime=new WindowsRuntime(new LocalStore(fixture));runtime.ValidateExecutable(exe,true);
+    try{runtime.ValidateExecutable(exe);throw new Exception("Not blocked");}catch(AppFailure){}
    });
    Test("Native process launch uses separate home, database and desktop",()=>{var start=WindowsRuntime.StartInfo("C:\\app\\ChatGPT.exe",profile);Assert(!start.UseShellExecute);Assert(start.EnvironmentVariables["CODEX_HOME"]==profile.HomePath);Assert(start.EnvironmentVariables["CODEX_SQLITE_HOME"]==profile.HomePath);Assert(start.EnvironmentVariables["CODEX_ELECTRON_USER_DATA_PATH"]==profile.DesktopPath);Assert(Policy.MatchesProfile(NativeWindows.Arguments("\""+start.FileName+"\" "+start.Arguments),profile.DesktopPath));});
    Test("Missing saved login is a signed-out state",()=>Assert(!IdentityReader.ReadSaved(profile.HomePath).Present));
