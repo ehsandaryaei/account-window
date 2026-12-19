@@ -2,9 +2,17 @@
 
 **One account, one independent window. Switch with one click.**
 
-![AccountWindow demo with synthetic identities](assets/preview.png)
-
 [راهنمای فارسی](README.fa.md)
+
+## Download v0.1.5
+
+| Platform | Direct download |
+| --- | --- |
+| Windows | [x64 ZIP](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.5/AccountWindow-0.1.5-windows-x64.zip) |
+| macOS | [Apple silicon ZIP](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.5/AccountWindow-0.1.5-macos-arm64.zip) · [Intel ZIP](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.5/AccountWindow-0.1.5-macos-x64.zip) |
+| Linux | [x64 TAR.GZ](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.5/AccountWindow-0.1.5-linux-x64.tar.gz) · [ARM64 TAR.GZ](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.5/AccountWindow-0.1.5-linux-arm64.tar.gz) |
+
+![Dark account options menu in AccountWindow with a demo profile](assets/preview.png)
 
 A small desktop launcher for the installed native ChatGPT/Codex app. AccountWindow restores and activates the window belonging to the selected local profile while leaving other accounts open. English and Persian interfaces are included. macOS and Linux builds are experimental.
 

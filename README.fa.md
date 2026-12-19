@@ -4,6 +4,16 @@
 
 هر اکانت، پنجرهٔ خودش؛ جابه‌جایی با یک کلیک.
 
+## دانلود مستقیم نسخهٔ ۰٫۱٫۵
+
+| سیستم‌عامل | بستهٔ اجرایی |
+| --- | --- |
+| ویندوز | [ZIP برای x64](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.5/AccountWindow-0.1.5-windows-x64.zip) |
+| مک | [ZIP برای Apple Silicon](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.5/AccountWindow-0.1.5-macos-arm64.zip) · [ZIP برای Intel](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.5/AccountWindow-0.1.5-macos-x64.zip) |
+| لینوکس | [TAR.GZ برای x64](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.5/AccountWindow-0.1.5-linux-x64.tar.gz) · [TAR.GZ برای ARM64](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.5/AccountWindow-0.1.5-linux-arm64.tar.gz) |
+
+![منوی تیرهٔ گزینه‌های اکانت در AccountWindow با یک حساب نمایشی](assets/preview.png)
+
 برنامه‌ای مستقل و غیررسمی برای مدیریت پنجره‌های اکانت‌های برنامهٔ ChatGPT/Codex. نسخهٔ ویندوز و نسخه‌های آزمایشی مک و لینوکس در دسترس‌اند.
 
 ## شروع
