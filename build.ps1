@@ -1,4 +1,4 @@
-﻿param([switch]$Package)
+param([switch]$Package)
 $ErrorActionPreference='Stop'
 $compiler=Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if(!(Test-Path -LiteralPath $compiler)){throw 'Build on Windows with .NET Framework 4.8.'}
@@ -11,7 +11,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'AccountWindow.exe.config') -Des
 Write-Output 'Built bin/AccountWindow.exe'
 if($Package){
  $dist=Join-Path $PSScriptRoot 'dist';[void][IO.Directory]::CreateDirectory($dist)
- $zip=Join-Path $dist 'AccountWindow-0.1.4-windows-x64.zip'
+ $zip=Join-Path $dist 'AccountWindow-0.1.5-windows-x64.zip'
  $stage=Join-Path $dist 'portable';[void][IO.Directory]::CreateDirectory($stage)
  foreach($name in @('AccountWindow.exe','AccountWindow.exe.config')){Copy-Item -LiteralPath (Join-Path $out $name) -Destination $stage -Force}
  $docs=@('README.md','README.fa.md','LICENSE','PRIVACY.md','SECURITY.md','CHANGELOG.md')

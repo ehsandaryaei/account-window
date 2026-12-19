@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5 — portable desktop preview
+
+- Package experimental macOS and Linux builds with Python and Tk included.
+- Render the Windows account menu with a visible options button, legible dark styling, and Persian text alignment.
+- Remove accounts from AccountWindow while preserving profile files, sign-in, and open windows.
+
 ## 0.1.4 — live profiles across native app updates
 
 - Activate existing profile windows across Windows Store package version changes.

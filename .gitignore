@@ -17,5 +17,6 @@ Profiles/
 .env
 .env.*
 *.sqlite*
+__pycache__/
 sessions/
 desktop/

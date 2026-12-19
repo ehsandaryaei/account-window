@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+version="${1:-}"
+if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "Usage: bash unix/package.sh VERSION" >&2
+    exit 2
+fi
+
+python="${ACCOUNTWINDOW_BUILD_PYTHON:-python3}"
+platform="$(uname -s)"
+case "$(uname -m)" in
+    x86_64) arch=x64 ;;
+    arm64|aarch64) arch=arm64 ;;
+    *) echo "Unsupported CPU architecture." >&2; exit 2 ;;
+esac
+case "$platform" in
+    Darwin) target=macos ;;
+    Linux) target=linux ;;
+    *) echo "Run the native package build on macOS or Linux." >&2; exit 2 ;;
+esac
+
+work="$PWD/bin/desktop-$target-$arch"
+dist="$PWD/dist"
+name="AccountWindow-$version-$target-$arch"
+stage="$work/$name"
+mkdir -p "$work" "$dist" "$stage"
+args=(--noconfirm --clean --onedir --name AccountWindow --distpath "$work/output"
+      --workpath "$work/build" --specpath "$work")
+if [[ "$platform" == Darwin ]]; then
+    iconset="$work/AccountWindow.iconset"
+    mkdir -p "$iconset"
+    for size in 16 32 128 256 512; do
+        /usr/bin/sips -z "$size" "$size" assets/logo.png --out "$iconset/icon_${size}x${size}.png" >/dev/null
+        /usr/bin/sips -z "$((size*2))" "$((size*2))" assets/logo.png \
+            --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
+    done
+    /usr/bin/iconutil -c icns "$iconset" -o "$work/AccountWindow.icns"
+    args+=(--windowed --osx-bundle-identifier io.github.ehsandaryaei.AccountWindow --icon "$work/AccountWindow.icns")
+fi
+
+"$python" -m PyInstaller "${args[@]}" unix/account_window.py
+cp LICENSE "$stage/"
+cp docs/desktop-compatibility.md "$stage/README.md"
+if [[ "$platform" == Darwin ]]; then
+    app="$work/output/AccountWindow.app"
+    "$python" - "$app/Contents/Info.plist" "$version" <<'PY'
+import plistlib
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+config = plistlib.loads(path.read_bytes())
+config["CFBundleShortVersionString"] = config["CFBundleVersion"] = sys.argv[2]
+config["NSAppleEventsUsageDescription"] = "AccountWindow uses System Events to activate the selected ChatGPT window."
+path.write_bytes(plistlib.dumps(config))
+PY
+    /usr/bin/codesign --force --sign - "$app"
+    /usr/bin/codesign --verify --deep --strict "$app"
+    "$app/Contents/MacOS/AccountWindow" --check-runtime
+    /usr/bin/ditto "$app" "$stage/AccountWindow.app"
+    /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$stage" "$dist/$name.zip"
+else
+    cp -a "$work/output/AccountWindow/." "$stage/"
+    "$stage/AccountWindow" --check-runtime
+    tar -C "$work" -czf "$dist/$name.tar.gz" "$name"
+fi

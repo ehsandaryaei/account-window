@@ -1,4 +1,4 @@
-name: Windows build
+name: Desktop packages
 on:
   push:
   pull_request:
@@ -20,5 +20,59 @@ jobs:
         with:
           name: AccountWindow-windows-x64
           path: |
-            dist/AccountWindow-0.1.4-windows-x64.zip
+            dist/AccountWindow-*-windows-x64.zip
             dist/SHA256SUMS.txt
+  unix:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            target: linux-x64
+          - runner: ubuntu-22.04-arm
+            target: linux-arm64
+          - runner: macos-15
+            target: macos-arm64
+          - runner: macos-15-intel
+            target: macos-x64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Set up Linux build tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-venv python3-tk libpython3.10 binutils xvfb xauth
+          python3 -m venv "$RUNNER_TEMP/accountwindow-build"
+      - name: Set up macOS Python and Tk
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            https://www.python.org/ftp/python/3.14.11/python-3.14.11-macos11.pkg \
+            --output "$RUNNER_TEMP/accountwindow-python.pkg"
+          echo "ce89b7aaf6567e80fb08ff2e99626c5779ebf40cba81bcae477060a4b7eefbf9  $RUNNER_TEMP/accountwindow-python.pkg" | shasum -a 256 -c
+          sudo installer -pkg "$RUNNER_TEMP/accountwindow-python.pkg" -target /
+          /Library/Frameworks/Python.framework/Versions/3.14/bin/python3.14 -m venv "$RUNNER_TEMP/accountwindow-build"
+      - name: Test and build the native package
+        shell: bash
+        run: |
+          export ACCOUNTWINDOW_BUILD_PYTHON="$RUNNER_TEMP/accountwindow-build/bin/python"
+          "$ACCOUNTWINDOW_BUILD_PYTHON" -m pip install -r unix/build-requirements.txt
+          "$ACCOUNTWINDOW_BUILD_PYTHON" -m unittest discover -s tests -p test_desktop_preview.py -v
+          bash unix/package.sh 0.1.5
+      - name: Smoke-test packaged Linux desktop
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          mkdir "$RUNNER_TEMP/smoke"
+          tar -xzf "dist/AccountWindow-0.1.5-$TARGET.tar.gz" -C "$RUNNER_TEMP/smoke"
+          xvfb-run -a "$RUNNER_TEMP/smoke/AccountWindow-0.1.5-$TARGET/AccountWindow" --smoke-test --fa
+      - uses: actions/upload-artifact@v6
+        with:
+          name: AccountWindow-${{ matrix.target }}
+          if-no-files-found: error
+          path: dist/AccountWindow-*-${{ matrix.target }}.*

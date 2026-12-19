@@ -1,6 +1,6 @@
 # Security policy
 
-This is an early Windows-only preview. Report security issues privately through GitHub's private vulnerability reporting if enabled; otherwise contact the repository owner privately without including credentials. Never submit live tokens or profile archives in public issues.
+Report security issues privately through GitHub's private vulnerability reporting if enabled, or contact the repository owner privately without including credentials. Keep live tokens and profile archives out of public issues.
 
 ## Boundaries
 

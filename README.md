@@ -6,7 +6,7 @@
 
 [راهنمای فارسی](README.fa.md)
 
-A small Windows desktop launcher for the installed native ChatGPT/Codex app. AccountWindow restores and activates the window belonging to the selected local profile while leaving other accounts open. English and Persian interfaces are included.
+A small desktop launcher for the installed native ChatGPT/Codex app. AccountWindow restores and activates the window belonging to the selected local profile while leaving other accounts open. English and Persian interfaces are included. macOS and Linux builds are experimental.
 
 Independent, unofficial software. Not affiliated with or endorsed by OpenAI. No vendor executable, decompiled source or unofficial launcher dependency is distributed here.
 
@@ -23,9 +23,11 @@ AccountWindow restores minimized windows and asks ChatGPT/Codex to reopen window
 5. Or choose **Import existing** to reference profiles from OpenAI Profiles' `NativeCompanyProfiles` directory. Import does not move or merge their data.
 6. Select **Open account** or **Switch to account**. Use **Check identity** to compare the saved login with the native backend's account response. A cached identity is explicitly labeled as saved identity.
 
-Use the language selector for فارسی. The tray menu can reopen the switcher or select an existing account. The profile's ⋯ menu supports renaming.
+Use the language selector for فارسی. The tray menu can reopen the switcher or select an existing account. Use the profile's **⋯** menu to rename it or choose **Remove from list**. Removing a profile keeps its files, sign-in, chat history and any open window.
 
 ## Requirements / compatibility
+
+Download the executable package for your platform from [GitHub Releases](https://github.com/ehsandaryaei/account-window/releases). The [macOS and Linux setup guide](docs/desktop-compatibility.md) covers the experimental packages and their two-account test.
 
 - Windows 10/11 x64 with .NET Framework 4.8.
 - The native app must expose its independent Electron user-data startup option and contain `resources/codex.exe`.
@@ -58,7 +60,7 @@ No NuGet dependencies or separate .NET SDK are required. On Windows:
 
 The framework C# compiler builds `bin/AccountWindow.exe`. Packaging creates a portable ZIP and `SHA256SUMS.txt` under `dist`.
 
-[Windows build](.github/workflows/build.yml) runs the same tests and packaging commands on GitHub Actions for pushes and pull requests. It supports manual runs and uploads the portable ZIP and checksum as an artifact.
+[Desktop packages](.github/workflows/build.yml) builds and uploads the Windows, macOS and Linux packages on GitHub Actions. It also supports manual runs.
 
 For safe UI review, run `bin/AccountWindow.exe --demo`. Demo uses synthetic example identities and cannot launch or inspect real accounts. `--fa` selects Persian. `--import-existing` requests initial reference import.
 

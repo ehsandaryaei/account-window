@@ -68,6 +68,34 @@ class AdapterTests {
     File.WriteAllText(loginPath,Auth("a","person@example.com","a"));
    });
    Test("Recovery copy is verified and leaves original login unchanged",()=>{var local=new LocalStore(Path.Combine(fixture,"backup"));string before=File.ReadAllText(Path.Combine(profile.HomePath,"auth.json"));local.BackupLogin(profile);Assert(Directory.GetFiles(local.DirectoryPath,"auth.json",SearchOption.AllDirectories).Length==1);Assert(File.ReadAllText(Path.Combine(profile.HomePath,"auth.json"))==before);});
+   Test("Removing a profile persists and preserves its data and the other profiles",()=>{
+    var local=new LocalStore(Path.Combine(fixture,"remove"));
+    var other=new ProfileDefinition{Id="other",Name="Other",RootPath=Path.Combine(fixture,"other")};
+    var settings=new AppSettings{Profiles=new List<ProfileDefinition>{profile,other}};
+    local.Save(settings);
+    string login=File.ReadAllText(loginPath);
+    string history=Path.Combine(profile.DesktopPath,"history-fixture");
+    File.WriteAllText(history,"sample history");
+
+    Assert(local.RemoveProfile(settings,profile));
+    Assert(!local.RemoveProfile(settings,profile));
+    Assert(settings.Profiles.Count==1 && settings.Profiles[0]==other);
+    var reloaded=local.Load();
+    Assert(reloaded.Profiles.Count==1 && reloaded.Profiles[0].Id==other.Id);
+    Assert(File.ReadAllText(loginPath)==login && File.ReadAllText(history)=="sample history");
+    Assert(local.RemoveProfile(settings,other) && local.Load().Profiles.Count==0);
+   });
+   Test("A failed removal save keeps the profile in the current list",()=>{
+    var local=new LocalStore(Path.Combine(fixture,"remove-fails"));
+    var settings=new AppSettings{Profiles=new List<ProfileDefinition>{profile}};
+    local.Save(settings);
+    Directory.CreateDirectory(Path.Combine(local.DirectoryPath,"settings.json.tmp"));
+    try{local.RemoveProfile(settings,profile);throw new Exception("Save should fail");}
+    catch(UnauthorizedAccessException){}
+    catch(IOException){}
+    Assert(settings.Profiles.Count==1 && settings.Profiles[0]==profile);
+    Assert(local.Load().Profiles.Count==1);
+   });
   }finally{string parent=Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory);if(Path.GetFullPath(fixture).StartsWith(parent,StringComparison.OrdinalIgnoreCase))Directory.Delete(fixture,true);}
   Console.WriteLine("Adapter failures: "+failures);return failures==0?0:1;
  }

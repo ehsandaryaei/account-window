@@ -31,6 +31,14 @@ namespace AccountWindow {
   static void PrivateDirectory(string path){Directory.CreateDirectory(path);var acl=new DirectorySecurity();acl.SetAccessRuleProtection(true,false);var flags=InheritanceFlags.ContainerInherit|InheritanceFlags.ObjectInherit;acl.AddAccessRule(new FileSystemAccessRule(WindowsIdentity.GetCurrent().User,FileSystemRights.FullControl,flags,PropagationFlags.None,AccessControlType.Allow));acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid,null),FileSystemRights.FullControl,flags,PropagationFlags.None,AccessControlType.Allow));Directory.SetAccessControl(path,acl);}
   public AppSettings Load(){string p=Path.Combine(DirectoryPath,"settings.json");if(!File.Exists(p))return new AppSettings();var settings=Json().Deserialize<AppSettings>(File.ReadAllText(p));if(settings==null||settings.Version!=1||settings.Profiles==null)throw new AppFailure("Unsupported settings format.");foreach(var profile in settings.Profiles)ValidateProfile(profile);return settings;}
   public void Save(AppSettings settings){Directory.CreateDirectory(DirectoryPath);string p=Path.Combine(DirectoryPath,"settings.json"),tmp=p+".tmp";File.WriteAllText(tmp,Json().Serialize(settings),new UTF8Encoding(false));if(File.Exists(p))File.Replace(tmp,p,p+".bak");else File.Move(tmp,p);}
+  public bool RemoveProfile(AppSettings settings,ProfileDefinition profile){
+   int index=settings.Profiles.IndexOf(profile);
+   if(index<0)return false;
+   settings.Profiles.RemoveAt(index);
+   try{Save(settings);}
+   catch{settings.Profiles.Insert(index,profile);throw;}
+   return true;
+  }
   public void Audit(string profileId,string stage,string code,int processId){try{Directory.CreateDirectory(DirectoryPath);string p=Path.Combine(DirectoryPath,"activity.jsonl");if(File.Exists(p)&&new FileInfo(p).Length>1024*1024)File.Move(p,p+"."+DateTime.UtcNow.Ticks+".old");File.AppendAllText(p,Json().Serialize(new{utc=DateTime.UtcNow.ToString("o"),profileId=profileId,stage=stage,code=code,processId=processId})+Environment.NewLine);}catch{}}
   public void BackupLogin(ProfileDefinition profile){
    ValidateProfile(profile);
