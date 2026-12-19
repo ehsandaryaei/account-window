@@ -10,6 +10,7 @@ fi
 
 python="${ACCOUNTWINDOW_BUILD_PYTHON:-python3}"
 platform="$(uname -s)"
+signing_identity="${ACCOUNTWINDOW_CODESIGN_IDENTITY:-}"
 case "$(uname -m)" in
     x86_64) arch=x64 ;;
     arm64|aarch64) arch=arm64 ;;
@@ -38,6 +39,10 @@ if [[ "$platform" == Darwin ]]; then
     done
     /usr/bin/iconutil -c icns "$iconset" -o "$work/AccountWindow.icns"
     args+=(--windowed --osx-bundle-identifier io.github.ehsandaryaei.AccountWindow --icon "$work/AccountWindow.icns")
+    if [[ -n "$signing_identity" ]]; then
+        args+=(--codesign-identity "$signing_identity")
+        export PYINSTALLER_STRICT_BUNDLE_CODESIGN_ERROR=1
+    fi
 fi
 
 "$python" -m PyInstaller "${args[@]}" unix/account_window.py
@@ -56,7 +61,12 @@ config["CFBundleShortVersionString"] = config["CFBundleVersion"] = sys.argv[2]
 config["NSAppleEventsUsageDescription"] = "AccountWindow uses System Events to activate the selected ChatGPT window."
 path.write_bytes(plistlib.dumps(config))
 PY
-    /usr/bin/codesign --force --sign - "$app"
+    if [[ -n "$signing_identity" ]]; then
+        /usr/bin/codesign --force --options runtime --timestamp --entitlements unix/macos-entitlements.plist \
+            --sign "$signing_identity" "$app"
+    else
+        /usr/bin/codesign --force --sign - "$app"
+    fi
     /usr/bin/codesign --verify --deep --strict "$app"
     "$app/Contents/MacOS/AccountWindow" --check-runtime
     /usr/bin/ditto "$app" "$stage/AccountWindow.app"

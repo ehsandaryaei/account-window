@@ -1,0 +1,146 @@
+name: Notarized macOS release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version without a v prefix
+        required: true
+        default: '0.1.6'
+        type: string
+      publish:
+        description: Publish a GitHub prerelease after both macOS packages pass
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notarized-macos-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  macos:
+    if: github.ref == 'refs/heads/main'
+    name: macOS ${{ matrix.arch }}
+    timeout-minutes: 45
+    environment: macos-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            target: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+            target: x64
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ inputs.version }}
+      ARCH: ${{ matrix.arch }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - name: Validate release settings
+        env:
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_NOTARY_KEY_P8_BASE64: ${{ secrets.APPLE_NOTARY_KEY_P8_BASE64 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Use a numeric release version, for example 0.1.6."
+            exit 1
+          fi
+          missing=0
+          for name in MACOS_CERTIFICATE_P12_BASE64 MACOS_CERTIFICATE_PASSWORD \
+              APPLE_NOTARY_KEY_P8_BASE64 APPLE_NOTARY_KEY_ID APPLE_NOTARY_ISSUER_ID; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing environment secret $name in macos-release."
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Python and Tk
+        run: bash unix/setup-ci-macos.sh
+      - name: Test the macOS preview
+        shell: bash
+        run: |
+          python="$RUNNER_TEMP/accountwindow-build/bin/python"
+          "$python" -m pip install -r unix/build-requirements.txt
+          "$python" -m unittest discover -s tests -p test_desktop_preview.py -v
+      - name: Import Developer ID Application certificate
+        env:
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: bash unix/import-macos-certificate.sh
+      - name: Build and sign the macOS bundle
+        shell: bash
+        run: |
+          : "${ACCOUNTWINDOW_CODESIGN_IDENTITY:?The Developer ID signing identity is required}"
+          export ACCOUNTWINDOW_BUILD_PYTHON="$RUNNER_TEMP/accountwindow-build/bin/python"
+          bash unix/package.sh "$VERSION"
+      - name: Notarize, staple, and assess the packaged app
+        env:
+          APPLE_NOTARY_KEY_P8_BASE64: ${{ secrets.APPLE_NOTARY_KEY_P8_BASE64 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: bash unix/notarize-macos.sh "dist/AccountWindow-$VERSION-macos-$TARGET.zip" "$ARCH"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: notarized-macos-${{ matrix.target }}
+          if-no-files-found: error
+          path: dist/AccountWindow-${{ inputs.version }}-macos-${{ matrix.target }}.zip
+      - name: Delete signing keychain
+        if: always()
+        shell: bash
+        run: |
+          keychain="$RUNNER_TEMP/accountwindow-signing.keychain-db"
+          if [[ -f "$keychain" ]]; then
+            /usr/bin/security delete-keychain "$keychain"
+          fi
+
+  publish:
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    needs: macos
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: notarized-macos-*
+          merge-multiple: true
+          path: release
+      - name: Publish notarized macOS binaries
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          arm="AccountWindow-$VERSION-macos-arm64.zip"
+          intel="AccountWindow-$VERSION-macos-x64.zip"
+          test -s "$arm"
+          test -s "$intel"
+          sha256sum "$arm" "$intel" > "SHA256SUMS-$VERSION.txt"
+          cat > notes.md <<'EOF'
+          ## نسخهٔ امضاشدهٔ مک
+
+          - **Apple Silicon (M1 و جدیدتر)** — فایل `macos-arm64.zip` را بگیر.
+          - **مک Intel** — فایل `macos-x64.zip` را بگیر.
+
+          فایل ZIP را استخراج کن و `AccountWindow.app` را باز کن. هر دو بسته با گواهی Developer ID Application امضا شده‌اند، تأییدیهٔ Notarization اپل همراه برنامه است و بستهٔ نهایی آزمون Gatekeeper را گذرانده است. مجوزهای Accessibility و Automation برای سوییچ پنجره همچنان لازم‌اند.
+
+          این انتشار مخصوص مک است. بسته‌های ویندوز و لینوکس در [انتشار ۰٫۱٫۵](https://github.com/ehsandaryaei/account-window/releases/tag/v0.1.5) در دسترس‌اند.
+          EOF
+          gh release create "v$VERSION" "$arm" "$intel" "SHA256SUMS-$VERSION.txt" \
+              --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+              --title "AccountWindow $VERSION for macOS" --notes-file notes.md

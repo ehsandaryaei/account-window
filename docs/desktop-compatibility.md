@@ -8,7 +8,7 @@ On Linux, a [report against the official desktop package](https://github.com/ope
 
 Download the package for your operating system and CPU from [GitHub Releases](https://github.com/ehsandaryaei/account-window/releases). Both packages include Python and Tk.
 
-- **macOS:** Extract the ZIP and open `AccountWindow.app`. Choose the arm64 package for Apple silicon or the x64 package for Intel. The app bundle is ad hoc signed for the preview and is not notarized.
+- **macOS:** Extract the ZIP and open `AccountWindow.app`. Choose the arm64 package for Apple silicon or the x64 package for Intel. The v0.1.5 preview uses ad hoc signing. Releases produced by the **Notarized macOS release** workflow carry an Apple notarization ticket.
 - **Linux:** Extract the entire `.tar.gz` and run the `AccountWindow` executable inside the extracted folder. Keep the adjacent `_internal` directory. Install `wmctrl` and `xprop` (`x11-utils` on Debian or Ubuntu). Window switching needs X11 or XWayland with an EWMH window manager.
 
 Both platforms need the [official ChatGPT desktop app](https://chatgpt.com/download/). Running directly from source requires Python 3.10 or later with Tk.
@@ -45,3 +45,17 @@ Automated coverage can run on Windows, macOS or Linux with `python3 -m unittest 
 ## Build a package
 
 On the target OS and architecture, use a Python environment with Tk, install `unix/build-requirements.txt`, and run `bash unix/package.sh 0.1.5`. The build writes the archive under `dist`. GitHub Actions builds macOS and Linux packages on native x64 and arm64 runners and runs a graphical smoke test on Linux.
+
+### Publish a notarized macOS release
+
+Configure these secrets in the GitHub Actions environment `macos-release`, which accepts deployments from `main`:
+
+| Secret | Value |
+| --- | --- |
+| `MACOS_CERTIFICATE_P12_BASE64` | Developer ID Application certificate and its private key exported as a password-protected PKCS#12 file, encoded as single-line Base64 |
+| `MACOS_CERTIFICATE_PASSWORD` | Password for the PKCS#12 file |
+| `APPLE_NOTARY_KEY_P8_BASE64` | App Store Connect team API private key (`.p8`), encoded as single-line Base64 |
+| `APPLE_NOTARY_KEY_ID` | Key ID for the App Store Connect team API key |
+| `APPLE_NOTARY_ISSUER_ID` | Issuer ID for the App Store Connect team API key |
+
+Run **Notarized macOS release** from `main` with the desired version. Enable **Publish** to create the GitHub prerelease. Each macOS runner signs the app using a temporary keychain, submits the ZIP to Apple, staples the accepted ticket to the app, and tests Gatekeeper on a fresh extraction of the final ZIP. The publishing job requires both macOS architectures to pass. See [Apple's distribution documentation](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
