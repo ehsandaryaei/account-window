@@ -18,6 +18,9 @@
 2. Choose **Apple silicon (ARM64)** for an M1 MacBook Air (2020) or any other Apple silicon Mac. Choose **Intel (x64)** for an Intel Mac. Check **Apple menu → About This Mac** if you are unsure.
 3. Extract the ZIP in Finder, move `AccountWindow.app` to **Applications**, and open it from there.
 4. If macOS says **Apple could not verify**, this preview has no Apple notarization ticket. Run `shasum -a 256` with the path to the downloaded ZIP and compare the result with the [release checksums](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.5/SHA256SUMS-0.1.5.txt). If the hash matches and you trust the file, dismiss the alert with **Done**, open **System Settings → Privacy & Security**, and choose **Open Anyway** for AccountWindow. Confirm with **Open**. [Apple’s Gatekeeper instructions](https://support.apple.com/en-us/102445)
+
+   ![macOS warning saying “AccountWindow” Not Opened, with the Done button at the bottom](assets/macos-gatekeeper-warning.png)
+
 5. To switch windows, enable **AccountWindow** in **System Settings → Privacy & Security → Accessibility**. Choose **Allow** when AccountWindow asks to control **System Events**. If you previously denied the request, review it under **Privacy & Security → Automation**. [Accessibility settings](https://support.apple.com/en-us/guide/mac-help/mh43185/mac) · [Automation settings](https://support.apple.com/en-us/guide/mac-help/mchl108e1718/mac)
 6. Add your first account in AccountWindow and finish signing in from the ChatGPT window. Then add the second account and use **Open / Switch** to switch between them. If AccountWindow cannot find ChatGPT, use **Choose ChatGPT** to select `ChatGPT.app`.
 
