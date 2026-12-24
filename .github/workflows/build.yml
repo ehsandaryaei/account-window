@@ -54,7 +54,7 @@ jobs:
           export ACCOUNTWINDOW_BUILD_PYTHON="$RUNNER_TEMP/accountwindow-build/bin/python"
           "$ACCOUNTWINDOW_BUILD_PYTHON" -m pip install -r unix/build-requirements.txt
           "$ACCOUNTWINDOW_BUILD_PYTHON" -m unittest discover -s tests -p test_desktop_preview.py -v
-          bash unix/package.sh 0.1.5
+          bash unix/package.sh
       - name: Smoke-test packaged Linux desktop
         if: runner.os == 'Linux'
         shell: bash
@@ -62,8 +62,9 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           mkdir "$RUNNER_TEMP/smoke"
-          tar -xzf "dist/AccountWindow-0.1.5-$TARGET.tar.gz" -C "$RUNNER_TEMP/smoke"
-          xvfb-run -a "$RUNNER_TEMP/smoke/AccountWindow-0.1.5-$TARGET/AccountWindow" --smoke-test --fa
+          package="AccountWindow-$(<VERSION)-$TARGET"
+          tar -xzf "dist/$package.tar.gz" -C "$RUNNER_TEMP/smoke"
+          xvfb-run -a "$RUNNER_TEMP/smoke/$package/AccountWindow" --smoke-test --fa
       - uses: actions/upload-artifact@v6
         with:
           name: AccountWindow-${{ matrix.target }}

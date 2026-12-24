@@ -5,7 +5,7 @@ on:
       version:
         description: Release version without a v prefix
         required: true
-        default: '0.1.6'
+        default: '0.1.7'
         type: string
       publish:
         description: Publish a GitHub prerelease after both macOS packages pass
@@ -139,7 +139,7 @@ jobs:
 
           فایل ZIP را استخراج کن و `AccountWindow.app` را باز کن. هر دو بسته با گواهی Developer ID Application امضا شده‌اند، تأییدیهٔ Notarization اپل همراه برنامه است و بستهٔ نهایی آزمون Gatekeeper را گذرانده است. مجوزهای Accessibility و Automation برای سوییچ پنجره همچنان لازم‌اند.
 
-          این انتشار مخصوص مک است. بسته‌های ویندوز و لینوکس در [انتشار ۰٫۱٫۵](https://github.com/ehsandaryaei/account-window/releases/tag/v0.1.5) در دسترس‌اند.
+          این انتشار مخصوص مک است. بسته‌های ویندوز و لینوکس را از [صفحهٔ انتشارها](https://github.com/ehsandaryaei/account-window/releases) بگیر.
           EOF
           gh release create "v$VERSION" "$arm" "$intel" "SHA256SUMS-$VERSION.txt" \
               --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \

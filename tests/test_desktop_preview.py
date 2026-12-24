@@ -9,17 +9,85 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
+from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "unix"))
 
 from account_data import AUTH, PROFILE, AccountError, Store, saved_identity, validate_profile
 from desktop_runtime import (Desktop, NativeApp, check_backend, launch_command, launch_environment,
                              mac_arguments, matches_profile)
+from release_check import package_target, select_update
+from chat_archive import ArchiveError, read_archive, save_selection
 
 
 def token(payload):
     encoded = base64.urlsafe_b64encode(json.dumps(payload).encode()).decode().rstrip("=")
     return f"test.{encoded}.fixture"
+
+
+class ChatArchiveTests(unittest.TestCase):
+    def test_selects_conversations_across_numbered_files_without_losing_original_branch_data(self):
+        def node(role, text):
+            return {"parent": None, "message": {"author": {"role": role}, "content": {"parts": [text]}}}
+
+        first = {"id": "a", "title": "عنوان", "current_node": "chosen",
+                 "mapping": {"chosen": node("user", "visible text"), "other": node("assistant", "alternate branch")}}
+        second = {"id": "b", "title": "Second", "mapping": {}}
+        with tempfile.TemporaryDirectory() as temporary:
+            archive = Path(temporary) / "export.zip"
+            with ZipFile(archive, "w") as export:
+                export.writestr("data/conversations-001.json", json.dumps([first]))
+                export.writestr("data/conversations-002.json", json.dumps([first, second]))
+                export.writestr("../user.json", "unrelated user record")
+            chats = read_archive(archive)
+            self.assertEqual(len(chats), 2)
+            self.assertIn("visible text", chats[0].transcript)
+            self.assertNotIn("alternate branch", chats[0].transcript)
+            output = Path(temporary) / "selected.json"
+            output.write_text("existing output", encoding="utf-8")
+            save_selection(output, chats[:1])
+            self.assertEqual(json.loads(output.read_text(encoding="utf-8")), [first])
+
+    def test_requires_conversations_and_bounds_uncompressed_input(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            archive = Path(temporary) / "export.zip"
+            with ZipFile(archive, "w") as export:
+                export.writestr("user.json", "{}")
+            with self.assertRaisesRegex(ArchiveError, "empty"):
+                read_archive(archive)
+            with ZipFile(archive, "w") as export:
+                export.writestr("conversations.json", "[]")
+            with patch("chat_archive.MAX_FILE_BYTES", 1), self.assertRaisesRegex(ArchiveError, "too_large"):
+                read_archive(archive)
+
+
+class ReleaseCheckTests(unittest.TestCase):
+    def test_selects_highest_newer_release_with_uploaded_package_for_each_target(self):
+        def release(version, target, *, preview=False, draft=False, state="uploaded"):
+            return {"tag_name": f"v{version}", "prerelease": preview, "draft": draft,
+                    "assets": [{"name": f"AccountWindow-{version}-{target}", "state": state,
+                                "browser_download_url": "https://example.test/untrusted"}]}
+
+        for system, machine, package, other in (
+            ("darwin", "arm64", "macos-arm64.zip", "macos-x64.zip"),
+            ("darwin", "x86_64", "macos-x64.zip", "macos-arm64.zip"),
+            ("linux", "aarch64", "linux-arm64.tar.gz", "linux-x64.tar.gz"),
+            ("linux", "x86_64", "linux-x64.tar.gz", "linux-arm64.tar.gz"),
+        ):
+            with self.subTest(system=system, machine=machine):
+                target = package_target(system, machine)
+                self.assertEqual(target, package)
+                releases = [release("0.1.11", other), release("0.1.9", package),
+                            release("0.1.10", package, preview=True), release("0.1.12", package, draft=True),
+                            release("0.1.13", package, state="new"), release("0.1.14-rc.1", package)]
+                update = select_update(releases, (0, 1, 8), target, include_previews=True)
+                self.assertEqual(update.version, "0.1.10")
+                self.assertTrue(update.preview)
+                self.assertEqual(update.download_url, "https://github.com/ehsandaryaei/account-window"
+                                 f"/releases/download/v0.1.10/AccountWindow-0.1.10-{package}")
+                stable = select_update(releases, (0, 1, 8), target, include_previews=False)
+                self.assertEqual(stable.version, "0.1.9")
+                self.assertIsNone(select_update(releases, (0, 1, 10), target, include_previews=True))
 
 
 class DesktopPreviewTests(unittest.TestCase):

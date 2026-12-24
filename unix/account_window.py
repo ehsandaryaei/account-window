@@ -2,15 +2,21 @@
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from http.client import HTTPException
 import os
 from pathlib import Path
+from queue import Empty, Queue
 import subprocess
 import sys
+from threading import Thread
 import tkinter as tk
 from tkinter import messagebox, simpledialog, ttk
+import webbrowser
 
 from account_data import AccountError, Store, saved_identity, validate_profile
+from chat_archive_dialog import ChatArchiveDialog
 from desktop_runtime import Desktop, check_backend, native_app, validate_installation
+from release_check import find_update, installed_version, release_tls_context
 
 
 class AccountWindow:
@@ -19,12 +25,17 @@ class AccountWindow:
         self.demo = demo
         self.busy = False
         self.pool = ThreadPoolExecutor(max_workers=1)
+        self.available_update = None
+        self.update_status = None
+        self.manual_update_check = False
         root.title("AccountWindow")
         root.minsize(630, 400)
         root.geometry("800x490")
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.style()
         self.build()
+        if not self.demo:
+            root.after_idle(self.check_updates)
 
     def style(self):
         canvas, surface, ink, muted, mint = "#0c1118", "#17202b", "#ecf2f8", "#a9bacb", "#67deb8"
@@ -54,9 +65,11 @@ class AccountWindow:
             child.destroy()
         frame = ttk.Frame(self.root, padding=22)
         frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text="AccountWindow", font=("TkDefaultFont", 20, "bold")).pack(anchor="w")
+        frame.columnconfigure(0, weight=1)
+        frame.rowconfigure(2, weight=1)
+        ttk.Label(frame, text="AccountWindow", font=("TkDefaultFont", 20, "bold")).grid(row=0, sticky="w")
         toolbar = ttk.Frame(frame)
-        toolbar.pack(fill="x", pady=(14, 12))
+        toolbar.grid(row=1, sticky="ew", pady=(14, 12))
         actions = ttk.Frame(frame)
         self.buttons = []
 
@@ -69,11 +82,12 @@ class AccountWindow:
         button(toolbar, ("Add account", "افزودن اکانت"), self.add)
         button(toolbar, ("Choose ChatGPT…", "انتخاب ChatGPT…"), self.choose)
         button(toolbar, ("Refresh", "تازه‌سازی"), self.refresh)
+        button(toolbar, ("Chat archive…", "آرشیو چت‌ها…"), lambda: ChatArchiveDialog(self.root, self.t))
         self.language_button = ttk.Button(toolbar, text=self.t("فارسی", "English"), command=self.change_language)
         self.language_button.pack(side="right")
 
         table_frame = ttk.Frame(frame)
-        table_frame.pack(fill="both", expand=True)
+        table_frame.grid(row=2, sticky="nsew")
         self.table = ttk.Treeview(table_frame, show="headings", columns=("name", "email", "status"),
                                   selectmode="browse")
         self.table.heading("name", text=self.t("Account", "اکانت"))
@@ -88,17 +102,96 @@ class AccountWindow:
         scroll.pack(side="right", fill="y")
         self.table.bind("<Double-1>", lambda event: self.switch() if self.table.identify_row(event.y) else None)
         self.table.bind("<Return>", lambda event: self.switch())
-        actions.pack(fill="x", pady=(14, 10))
+        actions.grid(row=3, sticky="ew", pady=(14, 10))
         button(actions, ("Open / Switch", "بازکردن / سوییچ"), self.switch, primary=True)
         button(actions, ("Check identity", "بررسی هویت"), self.check)
         button(actions, ("Rename…", "تغییر نام…"), self.rename)
         button(actions, ("Remove…", "حذف…"), self.remove)
         self.status = ttk.Label(frame, wraplength=570, style="Status.TLabel")
-        self.status.pack(fill="x")
+        self.status.grid(row=4, sticky="ew")
         frame.bind("<Configure>", lambda event: self.status.configure(wraplength=max(200, event.width - 44)))
+        if not self.demo:
+            self.build_update_bar(frame)
         self.refresh()
         self.notice(self.t("Select an account to open or switch to its window.",
                            "برای بازکردن پنجره یا سوییچ به آن، یک اکانت انتخاب کن."))
+
+    def build_update_bar(self, frame):
+        updates = ttk.Frame(frame)
+        updates.grid(row=5, sticky="ew", pady=(10, 0))
+        ttk.Button(updates, text=self.t("Check for updates", "بررسی به‌روزرسانی"),
+                   command=lambda: self.check_updates(manual=True)).pack(anchor="w")
+        self.update_notice = ttk.Frame(updates)
+        self.update_actions = ttk.Frame(self.update_notice)
+        self.update_text = ttk.Label(self.update_notice, style="Status.TLabel")
+        ttk.Button(self.update_actions, text=self.t("Download", "دانلود"), style="Primary.TButton",
+                   command=lambda: self.open_update_page(self.available_update.download_url)).pack(side="left")
+        ttk.Button(self.update_actions, text=self.t("Release notes", "تغییرات نسخه"),
+                   command=lambda: self.open_update_page(self.available_update.notes_url)).pack(side="left", padx=5)
+        self.render_update()
+
+    def render_update(self):
+        status = self.update_status
+        update = self.available_update
+        if status == "checking" and self.manual_update_check:
+            text = self.t("Checking for updates…", "در حال بررسی به‌روزرسانی…")
+        elif status == "failed" and self.manual_update_check:
+            text = self.t("Could not check GitHub. Try again.", "بررسی گیت‌هاب انجام نشد. دوباره تلاش کن.")
+        elif update is not None:
+            version = "\u200e" + update.version
+            text = self.t(f"Preview {version} is available", f"نسخهٔ آزمایشی {version} آمادهٔ دانلود است") if update.preview else (
+                self.t(f"Version {version} is available", f"نسخهٔ {version} آمادهٔ دانلود است"))
+        elif status == "done" and self.manual_update_check:
+            text = self.t("No newer compatible version found.", "نسخهٔ جدیدِ سازگاری پیدا نشد.")
+        else:
+            text = ""
+        if update is not None:
+            self.update_actions.pack(side="right")
+        else:
+            self.update_actions.pack_forget()
+        if text:
+            self.update_text.configure(text=text)
+            self.update_text.pack(side="left")
+            self.update_notice.pack(fill="x", pady=(5, 0))
+        else:
+            self.update_notice.pack_forget()
+
+    def check_updates(self, manual=False):
+        self.manual_update_check |= manual
+        if self.update_status == "checking":
+            self.render_update()
+            return
+        self.update_status = "checking"
+        self.render_update()
+        result = Queue(maxsize=1)
+
+        def fetch():
+            try:
+                result.put(("done", find_update()))
+            except (OSError, ValueError, HTTPException):
+                result.put(("failed", None))
+
+        def poll():
+            try:
+                self.update_status, update = result.get_nowait()
+            except Empty:
+                self.root.after(70, poll)
+                return
+            if self.update_status == "done":
+                self.available_update = update
+            self.render_update()
+
+        Thread(target=fetch, daemon=True).start()
+        self.root.after(70, poll)
+
+    def open_update_page(self, url):
+        try:
+            if webbrowser.open(url):
+                return
+        except webbrowser.Error:
+            pass
+        messagebox.showerror("AccountWindow", self.t("Could not open the browser.", "مرورگر باز نشد."),
+                             parent=self.root)
 
     def refresh(self):
         selected = self.table.selection()
@@ -302,6 +395,7 @@ class AccountWindow:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", action="version", version=installed_version())
     parser.add_argument("--demo", action="store_true", help="show synthetic profiles without native access")
     parser.add_argument("--fa", action="store_true", help="display the Persian UI")
     parser.add_argument("--check-runtime", action="store_true", help=argparse.SUPPRESS)
@@ -309,6 +403,7 @@ def main():
     args = parser.parse_args()
     if args.check_runtime:
         tk.Tcl().eval("info patchlevel")
+        release_tls_context()
         if sys.platform == "darwin":
             Desktop(sys.platform)
         return 0

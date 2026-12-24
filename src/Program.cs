@@ -4,10 +4,9 @@ using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
 using System.Reflection;
+[assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly:AssemblyTitle("AccountWindow")]
 [assembly:AssemblyDescription("Independent Windows account window switcher")]
-[assembly:AssemblyVersion("0.1.5.0")]
-[assembly:AssemblyFileVersion("0.1.5.0")]
 namespace AccountWindow {
  static class Program {
   [STAThread] static int Main(string[] args){
@@ -21,7 +20,7 @@ namespace AccountWindow {
     }
     if(args.Contains("--fa"))settings.Language="fa";
     if(args.Contains("--diagnose")){
-     Console.WriteLine(LocalStore.Json().Serialize(new{version="0.1.5",profileCount=settings.Profiles.Count,nativeFound=!String.IsNullOrEmpty(settings.NativeExecutable),cachedIdentitiesMatch=settings.Profiles.All(p=>Policy.IdentityMatches(p.ExpectedAccountId,IdentityReader.ReadSaved(p.HomePath).AccountId))}));return 0;
+     Console.WriteLine(LocalStore.Json().Serialize(new{version=ReleaseCheck.CurrentVersion.ToString(3),profileCount=settings.Profiles.Count,nativeFound=!String.IsNullOrEmpty(settings.NativeExecutable),cachedIdentitiesMatch=settings.Profiles.All(p=>Policy.IdentityMatches(p.ExpectedAccountId,IdentityReader.ReadSaved(p.HomePath).AccountId))}));return 0;
     }
     bool first;using(var mutex=new Mutex(true,demo?"Local\\AccountWindow.Demo":"Local\\AccountWindow.Main",out first))using(var show=new EventWaitHandle(false,EventResetMode.AutoReset,demo?"Local\\AccountWindow.Demo.Show":"Local\\AccountWindow.Main.Show")){
      if(!first){show.Set();return 0;}

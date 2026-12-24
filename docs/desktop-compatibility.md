@@ -44,7 +44,7 @@ Automated coverage can run on Windows, macOS or Linux with `python3 -m unittest 
 
 ## Build a package
 
-On the target OS and architecture, use a Python environment with Tk, install `unix/build-requirements.txt`, and run `bash unix/package.sh 0.1.5`. The build writes the archive under `dist`. GitHub Actions builds macOS and Linux packages on native x64 and arm64 runners and runs a graphical smoke test on Linux.
+On the target OS and architecture, use a Python environment with Tk, install `unix/build-requirements.txt`, and run `bash unix/package.sh`. The build reads the default version from `VERSION` and writes the archive under `dist`. GitHub Actions builds macOS and Linux packages on native x64 and arm64 runners and runs a graphical smoke test on Linux.
 
 ### Publish a notarized macOS release
 

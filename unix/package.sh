@@ -2,9 +2,9 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-version="${1:-}"
-if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    echo "Usage: bash unix/package.sh VERSION" >&2
+version="${1:-$(<VERSION)}"
+if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+    echo "Usage: bash unix/package.sh [VERSION]" >&2
     exit 2
 fi
 
@@ -27,8 +27,9 @@ dist="$PWD/dist"
 name="AccountWindow-$version-$target-$arch"
 stage="$work/$name"
 mkdir -p "$work" "$dist" "$stage"
+printf '%s\n' "$version" > "$work/VERSION"
 args=(--noconfirm --clean --onedir --name AccountWindow --distpath "$work/output"
-      --workpath "$work/build" --specpath "$work")
+      --workpath "$work/build" --specpath "$work" --add-data "$work/VERSION:.")
 if [[ "$platform" == Darwin ]]; then
     iconset="$work/AccountWindow.iconset"
     mkdir -p "$iconset"
@@ -68,11 +69,13 @@ PY
         /usr/bin/codesign --force --sign - "$app"
     fi
     /usr/bin/codesign --verify --deep --strict "$app"
+    test "$("$app/Contents/MacOS/AccountWindow" --version)" = "$version"
     "$app/Contents/MacOS/AccountWindow" --check-runtime
     /usr/bin/ditto "$app" "$stage/AccountWindow.app"
     /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$stage" "$dist/$name.zip"
 else
     cp -a "$work/output/AccountWindow/." "$stage/"
+    test "$("$stage/AccountWindow" --version)" = "$version"
     "$stage/AccountWindow" --check-runtime
     tar -C "$work" -czf "$dist/$name.tar.gz" "$name"
 fi

@@ -4,20 +4,20 @@
 
 [راهنمای فارسی](README.fa.md)
 
-## Download v0.1.5
+## Download v0.1.6
 
 | Platform | Direct download |
 | --- | --- |
-| Windows | [x64 ZIP](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.5/AccountWindow-0.1.5-windows-x64.zip) |
-| macOS | [Apple silicon ZIP](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.5/AccountWindow-0.1.5-macos-arm64.zip) · [Intel ZIP](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.5/AccountWindow-0.1.5-macos-x64.zip) · [Installation guide](#install-on-macos) |
-| Linux | [x64 TAR.GZ](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.5/AccountWindow-0.1.5-linux-x64.tar.gz) · [ARM64 TAR.GZ](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.5/AccountWindow-0.1.5-linux-arm64.tar.gz) |
+| Windows | [x64 ZIP](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.6/AccountWindow-0.1.6-windows-x64.zip) |
+| macOS | [Apple silicon ZIP](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.6/AccountWindow-0.1.6-macos-arm64.zip) · [Intel ZIP](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.6/AccountWindow-0.1.6-macos-x64.zip) · [Installation guide](#install-on-macos) |
+| Linux | [x64 TAR.GZ](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.6/AccountWindow-0.1.6-linux-x64.tar.gz) · [ARM64 TAR.GZ](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.6/AccountWindow-0.1.6-linux-arm64.tar.gz) |
 
 ### Install on macOS
 
 1. Install the [official ChatGPT app for Mac](https://chatgpt.com/download/). AccountWindow bundles Python and Tk.
 2. Choose **Apple silicon (ARM64)** for an M1 MacBook Air (2020) or any other Apple silicon Mac. Choose **Intel (x64)** for an Intel Mac. Check **Apple menu → About This Mac** if you are unsure.
 3. Extract the ZIP in Finder, move `AccountWindow.app` to **Applications**, and open it from there.
-4. If macOS says **Apple could not verify**, this preview has no Apple notarization ticket. Run `shasum -a 256` with the path to the downloaded ZIP and compare the result with the [release checksums](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.5/SHA256SUMS-0.1.5.txt). If the hash matches and you trust the file, dismiss the alert with **Done**, open **System Settings → Privacy & Security**, and choose **Open Anyway** for AccountWindow. Confirm with **Open**. [Apple’s Gatekeeper instructions](https://support.apple.com/en-us/102445)
+4. If macOS says **Apple could not verify**, this preview has no Apple notarization ticket. Run `shasum -a 256` with the path to the downloaded ZIP and compare the result with the [release checksums](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.6/SHA256SUMS-0.1.6.txt). If the hash matches and you trust the file, dismiss the alert with **Done**, open **System Settings → Privacy & Security**, and choose **Open Anyway** for AccountWindow. Confirm with **Open**. [Apple’s Gatekeeper instructions](https://support.apple.com/en-us/102445)
 
    ![macOS warning saying “AccountWindow” Not Opened, with the Done button at the bottom](assets/macos-gatekeeper-warning.png)
 
@@ -49,11 +49,19 @@ Use the language selector for فارسی. The tray menu can reopen the switcher 
 
 Download the executable package for your platform from [GitHub Releases](https://github.com/ehsandaryaei/account-window/releases). The [macOS and Linux setup guide](docs/desktop-compatibility.md) covers the experimental packages and their two-account test.
 
+Starting with 0.1.6, AccountWindow checks GitHub Releases at startup and shows an in-app notice when a newer package is available for your device. To check again, choose **Tools → Check for updates** on Windows or **Check for updates** on macOS and Linux. **Download** opens the matching package in your browser. Close AccountWindow before opening the new package. Your existing account settings are used by the new copy.
+
 - Windows 10/11 x64 with .NET Framework 4.8.
 - The native app must expose its independent Electron user-data startup option and contain `resources/codex.exe`.
 - Initial live acceptance was performed with native package `OpenAI.Codex_26.1120.6357.0_x64` on one Windows machine, using separate personal and work accounts. Other versions and machines still need acceptance testing.
 - Existing `sqlite_home` overrides and a profile running under another native executable version are blocked for review; files are left untouched.
 - This preview is portable and not code-signed. The checksum verifies file integrity, not publisher identity. Respect Windows and organization security policies.
+
+## Prepare exported chats for another account
+
+1. Sign in to the source account on ChatGPT and choose **Settings → Data controls → Export data**. Confirm the request and download the ZIP when it is ready. [ChatGPT export guide](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data)
+2. In AccountWindow, open **Chat archive** from **Tools** on Windows or the toolbar on macOS and Linux. Choose the ZIP, search titles or conversation text, and preview the chats. To select all chats, clear the search and choose **Select shown**.
+3. Choose **Save selected chats**. Attach the JSON to a new conversation in the destination account to use the chats as reference. [ChatGPT conversation transfer guide](https://help.openai.com/en/articles/9106926-transfer-exported-conversations-between-chatgpt-accounts)
 
 ## Data and recovery
 

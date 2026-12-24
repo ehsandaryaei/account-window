@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.6 — update checks and chat archive
+
+- Check GitHub Releases from Windows, macOS, and Linux and offer a direct download and release notes when a newer compatible package is available.
+- Target .NET Framework 4.8 in the Windows executable so update checks use the system TLS defaults.
+- Open official ChatGPT archive ZIPs, search and preview chats locally, and save selected conversations as JSON for use in another account.
+
 ## 0.1.5 — portable desktop preview
 
 - Package experimental macOS and Linux builds with Python and Tk included.

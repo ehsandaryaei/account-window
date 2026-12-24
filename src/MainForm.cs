@@ -7,6 +7,8 @@ using System.Windows.Forms;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Diagnostics;
+using System.ComponentModel;
+using System.Net;
 
 namespace AccountWindow {
  public sealed class MainForm : Form {
@@ -23,6 +25,9 @@ namespace AccountWindow {
   readonly LocalStore store;readonly AppSettings settings;readonly WindowsRuntime runtime;readonly bool demo;
   FlowLayoutPanel cards;Label headline,subtitle,notice,counter;Button add,import,refresh,choose,diagnostics;ComboBox language;
   bool busy;string lastSelected;NotifyIcon tray;System.Windows.Forms.Timer monitor;readonly Dictionary<string,int> processes=new Dictionary<string,int>();
+  FlowLayoutPanel updateBar;Label updateText;Button downloadUpdate,updateNotes;
+  ReleaseUpdate availableUpdate;
+  bool checkingUpdates,manualUpdateCheck,updateCheckFailed;
   bool Persian {get{return settings.Language=="fa";}}
   string T(string english,string persian){return Persian?persian:english;}
   public MainForm(LocalStore local,AppSettings config,bool isDemo){
@@ -30,6 +35,7 @@ namespace AccountWindow {
    Text="AccountWindow"+(demo?" · Demo":"");BackColor=Canvas;ForeColor=Ink;Font=new Font("Segoe UI",17,FontStyle.Regular,GraphicsUnit.Pixel);AutoScaleMode=AutoScaleMode.None;MinimumSize=new Size(650,460);ClientSize=new Size(960,640);StartPosition=FormStartPosition.CenterScreen;
    Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);Build();
    Shown+=(s,e)=>{var area=Screen.FromControl(this).WorkingArea;Size=new Size(Math.Min(Width,area.Width-40),Math.Min(Height,area.Height-40));Location=new Point(area.Left+(area.Width-Width)/2,area.Top+(area.Height-Height)/2);RenderProfiles();};
+   if(!demo)Shown+=(s,e)=>CheckUpdates(false);
    FormClosed+=(s,e)=>{if(tray!=null)tray.Dispose();if(monitor!=null)monitor.Dispose();};
    monitor=new System.Windows.Forms.Timer{Interval=2500};monitor.Tick+=(s,e)=>UpdateCounter();monitor.Start();
    if(!demo){tray=new NotifyIcon{Icon=Icon,Text="AccountWindow",Visible=true};UpdateTray();tray.DoubleClick+=(s,e)=>Reveal();}
@@ -65,8 +71,8 @@ namespace AccountWindow {
   }
   Label Label(string text,Font font,Color color){return new Label{Text=text,Font=font,ForeColor=color,AutoSize=false,AutoEllipsis=true};}
   void Build(){
-   var shell=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(28,20,28,18),ColumnCount=1,RowCount=5,BackColor=Canvas};
-   shell.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,90));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,82));shell.RowStyles.Add(new RowStyle(SizeType.Percent,100));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,72));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,24));Controls.Add(shell);
+   var shell=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(28,20,28,18),ColumnCount=1,RowCount=6,BackColor=Canvas};
+   shell.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,90));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,82));shell.RowStyles.Add(new RowStyle(SizeType.AutoSize));shell.RowStyles.Add(new RowStyle(SizeType.Percent,100));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,72));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,24));Controls.Add(shell);
    var header=new Panel{Dock=DockStyle.Fill};shell.Controls.Add(header,0,0);
    var logo=Label("AW",new Font("Segoe UI",24,FontStyle.Bold,GraphicsUnit.Pixel),Mint);logo.BackColor=Surface;logo.TextAlign=ContentAlignment.MiddleCenter;logo.SetBounds(0,6,56,56);header.Controls.Add(logo);
    headline=Label("AccountWindow",new Font("Segoe UI Semibold",29,FontStyle.Regular,GraphicsUnit.Pixel),Ink);headline.SetBounds(72,0,440,40);header.Controls.Add(headline);
@@ -79,12 +85,60 @@ namespace AccountWindow {
    choose=Button(T("Tools ▾","ابزارها ▾"));var options=DarkMenu();
    MenuItem(options,T("Choose native app…","انتخاب برنامهٔ اصلی…"),(s,e)=>ChooseExecutable());
    MenuItem(options,T("Export diagnostics","ذخیرهٔ گزارش بررسی"),(s,e)=>ExportDiagnostics());
+   MenuItem(options,T("Chat archive…","آرشیو چت‌ها…"),(s,e)=>{using(var dialog=new ChatArchiveForm(Persian))dialog.ShowDialog(this);});
+   if(!demo)MenuItem(options,T("Check for updates","بررسی به‌روزرسانی"),(s,e)=>CheckUpdates(true));
    AttachMenu(choose,options,Persian);tools.Controls.Add(choose);
    diagnostics=Button("Diagnostics");
      language=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,FlatStyle=FlatStyle.Flat,Width=95,BackColor=Raised,ForeColor=Ink,Margin=new Padding(8,4,0,0)};language.Items.AddRange(new object[]{"English","فارسی"});language.SelectedIndex=Persian?1:0;language.SelectedIndexChanged+=(s,e)=>{settings.Language=language.SelectedIndex==1?"fa":"en";if(!demo)store.Save(settings);Controls.Clear();Build();RenderProfiles();};tools.Controls.Add(language);
-   cards=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoScroll=true,WrapContents=true,Padding=new Padding(0,10,0,0),BackColor=Canvas};shell.Controls.Add(cards,0,2);cards.Resize+=(s,e)=>LayoutCards();
-   notice=Label(T("Choose an account to open its own window. Other accounts stay open.","اکانت را انتخاب کن؛ پنجرهٔ همان حساب باز یا فعال می‌شود و حساب‌های دیگر باز می‌مانند."),new Font("Segoe UI",16,FontStyle.Regular,GraphicsUnit.Pixel),Muted);notice.Dock=DockStyle.Fill;notice.Padding=new Padding(12);notice.BackColor=Surface;notice.TextAlign=Persian?ContentAlignment.MiddleRight:ContentAlignment.MiddleLeft;notice.RightToLeft=Persian?RightToLeft.Yes:RightToLeft.No;shell.Controls.Add(notice,0,3);
-   var footer=Label(T("LOCAL ONLY  ·  No history merging  ·  Independent launcher  ·  Preview 0.1.5","اجرای محلی  ·  بدون ادغام تاریخچه  ·  لانچر مستقل  ·  نسخهٔ آزمایشی ۰٫۱٫۵"),new Font("Segoe UI",12,FontStyle.Regular,GraphicsUnit.Pixel),Muted);footer.Dock=DockStyle.Fill;footer.TextAlign=ContentAlignment.BottomLeft;shell.Controls.Add(footer,0,4);
+   BuildUpdateBar(shell);
+   cards=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoScroll=true,WrapContents=true,Padding=new Padding(0,10,0,0),BackColor=Canvas};shell.Controls.Add(cards,0,3);cards.Resize+=(s,e)=>LayoutCards();
+   notice=Label(T("Choose an account to open its own window. Other accounts stay open.","اکانت را انتخاب کن؛ پنجرهٔ همان حساب باز یا فعال می‌شود و حساب‌های دیگر باز می‌مانند."),new Font("Segoe UI",16,FontStyle.Regular,GraphicsUnit.Pixel),Muted);notice.Dock=DockStyle.Fill;notice.Padding=new Padding(12);notice.BackColor=Surface;notice.TextAlign=Persian?ContentAlignment.MiddleRight:ContentAlignment.MiddleLeft;notice.RightToLeft=Persian?RightToLeft.Yes:RightToLeft.No;shell.Controls.Add(notice,0,4);
+   var footer=Label(T("Independent launcher  ·  Preview ","لانچر مستقل  ·  نسخهٔ آزمایشی ")+"\u200e"+ReleaseCheck.CurrentVersion.ToString(3),new Font("Segoe UI",12,FontStyle.Regular,GraphicsUnit.Pixel),Muted);footer.Dock=DockStyle.Fill;footer.TextAlign=ContentAlignment.BottomLeft;shell.Controls.Add(footer,0,5);
+  }
+  void BuildUpdateBar(TableLayoutPanel shell){
+   updateBar=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,
+    FlowDirection=Persian?FlowDirection.RightToLeft:FlowDirection.LeftToRight,BackColor=Surface,Padding=new Padding(6)};
+   updateText=new Label{AutoSize=true,ForeColor=Mint,Margin=new Padding(6,11,6,0)};
+   downloadUpdate=Button(T("Download","دانلود"),true);
+   downloadUpdate.Click+=(s,e)=>OpenUpdatePage(availableUpdate.DownloadUrl);
+   updateNotes=Button(T("Release notes","تغییرات نسخه"));
+   updateNotes.Click+=(s,e)=>OpenUpdatePage(availableUpdate.NotesUrl);
+   updateBar.Controls.AddRange(new Control[]{updateText,downloadUpdate,updateNotes});
+   shell.Controls.Add(updateBar,0,2);
+   RenderUpdate();
+  }
+  void RenderUpdate(){
+   bool hasUpdate=availableUpdate!=null;
+   updateBar.Visible=hasUpdate||manualUpdateCheck;
+   downloadUpdate.Visible=updateNotes.Visible=hasUpdate;
+   updateText.ForeColor=updateCheckFailed?Danger:Mint;
+   if(checkingUpdates&&manualUpdateCheck)updateText.Text=T("Checking for updates…","در حال بررسی به‌روزرسانی…");
+   else if(updateCheckFailed)updateText.Text=T("Could not check GitHub. Try again.","بررسی گیت‌هاب انجام نشد. دوباره تلاش کن.");
+   else if(hasUpdate){
+    string version="\u200e"+availableUpdate.Version.ToString(3);
+    updateText.Text=availableUpdate.Preview
+     ?T("Preview "+version+" is available","نسخهٔ آزمایشی "+version+" آمادهٔ دانلود است")
+     :T("Version "+version+" is available","نسخهٔ "+version+" آمادهٔ دانلود است");
+   }else updateText.Text=T("No newer compatible version found.","نسخهٔ جدیدِ سازگاری پیدا نشد.");
+  }
+  async void CheckUpdates(bool manual){
+   manualUpdateCheck|=manual;
+   if(checkingUpdates){RenderUpdate();return;}
+   checkingUpdates=true;
+   updateCheckFailed=false;
+   RenderUpdate();
+   try{availableUpdate=await Task.Run(()=>ReleaseCheck.Find());}
+   catch(Exception error){
+    if(!(error is WebException||error is IOException||error is ArgumentException||error is InvalidOperationException))throw;
+    updateCheckFailed=true;
+   }finally{
+    checkingUpdates=false;
+    if(!IsDisposed)RenderUpdate();
+   }
+  }
+  void OpenUpdatePage(string url){
+   try{Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}
+   catch(Win32Exception){MessageBox.Show(this,T("Could not open the browser.","مرورگر باز نشد."),"AccountWindow");}
   }
   void LayoutCards(){int width=cards.ClientSize.Width-SystemInformation.VerticalScrollBarWidth-12;bool two=width>=760;foreach(Control card in cards.Controls)card.Width=two?(width-16)/2:width;}
   void UpdateCounter(){counter.Text=T(settings.Profiles.Count+" accounts · "+processes.Count+" windows",settings.Profiles.Count+" اکانت · "+processes.Count+" پنجره");}
@@ -178,6 +232,6 @@ namespace AccountWindow {
   void AddAccount(){if(demo)return;string name=Prompt(T("Account name","نام اکانت"));if(String.IsNullOrWhiteSpace(name))return;try{var profile=WindowsRuntime.NewProfile(name.Trim(),store);settings.Profiles.Add(profile);store.Save(settings);RenderProfiles();Switch(profile);}catch(Exception error){Notice(Safe(error),true);}}
   string Prompt(string caption){using(var dialog=new Form{Text=caption,Size=new Size(400,165),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,BackColor=Canvas,ForeColor=Ink,Font=Font}){var field=new TextBox{Left=20,Top=20,Width=340,MaxLength=60};var ok=Button(T("Continue","ادامه"),true);ok.Left=240;ok.Top=65;ok.DialogResult=DialogResult.OK;dialog.Controls.Add(field);dialog.Controls.Add(ok);dialog.AcceptButton=ok;return dialog.ShowDialog(this)==DialogResult.OK?field.Text:null;}}
   void ChooseExecutable(){if(demo)return;using(var picker=new OpenFileDialog{Title=T("Select the installed native ChatGPT.exe","فایل برنامهٔ اصلی نصب‌شده را انتخاب کن"),Filter="Native app (ChatGPT.exe)|ChatGPT.exe"}){if(picker.ShowDialog(this)!=DialogResult.OK)return;try{runtime.ValidateExecutable(picker.FileName);settings.NativeExecutable=picker.FileName;store.Save(settings);Notice(T("Native app compatibility marker checked.","گزینهٔ اجرای پروفایل مستقل در برنامهٔ اصلی بررسی شد."));RenderProfiles();}catch(Exception error){Notice(Safe(error),true);}}}
-  void ExportDiagnostics(){using(var picker=new SaveFileDialog{Filter="JSON report|*.json",FileName="AccountWindow-diagnostics.json"}){if(picker.ShowDialog(this)!=DialogResult.OK)return;var report=new{application="AccountWindow",version="0.1.5",utc=DateTime.UtcNow.ToString("o"),profileCount=settings.Profiles.Count,runningWindowCount=processes.Count,lastSwitchWasObserved=lastSelected!=null,nativeExecutablePresent=File.Exists(settings.NativeExecutable),framework=Environment.Version.ToString(),note="No tokens, emails, profile names, local paths, account IDs or chat content are included."};File.WriteAllText(picker.FileName,LocalStore.Json().Serialize(report));Notice(T("A redacted diagnostics report was saved.","گزارش بررسی بدون اطلاعات خصوصی ذخیره شد."));}}
+  void ExportDiagnostics(){using(var picker=new SaveFileDialog{Filter="JSON report|*.json",FileName="AccountWindow-diagnostics.json"}){if(picker.ShowDialog(this)!=DialogResult.OK)return;var report=new{application="AccountWindow",version=ReleaseCheck.CurrentVersion.ToString(3),utc=DateTime.UtcNow.ToString("o"),profileCount=settings.Profiles.Count,runningWindowCount=processes.Count,lastSwitchWasObserved=lastSelected!=null,nativeExecutablePresent=File.Exists(settings.NativeExecutable),framework=Environment.Version.ToString(),note="No tokens, emails, profile names, local paths, account IDs or chat content are included."};File.WriteAllText(picker.FileName,LocalStore.Json().Serialize(report));Notice(T("A redacted diagnostics report was saved.","گزارش بررسی بدون اطلاعات خصوصی ذخیره شد."));}}
  }
 }

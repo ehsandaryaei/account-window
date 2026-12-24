@@ -1,11 +1,21 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Collections.Generic;
 using AccountWindow;
 class AdapterTests {
  static int failures;static void Test(string name,Action action){try{action();Console.WriteLine("PASS "+name);}catch(Exception e){failures++;Console.WriteLine("FAIL "+name+": "+e.GetType().Name);}}
  static void Assert(bool value){if(!value)throw new Exception("Assertion failed");}
  static string fixture;
+ static void WriteZipEntry(ZipArchive zip,string name,string content){
+  using(var writer=new StreamWriter(zip.CreateEntry(name).Open()))writer.Write(content);
+ }
+ static ReleaseCheck.Release Release(string version,string target,bool preview=false,bool draft=false,string state="uploaded"){
+  return new ReleaseCheck.Release{
+   tag_name="v"+version,prerelease=preview,draft=draft,
+   assets=new[]{new ReleaseCheck.Asset{name="AccountWindow-"+version+"-"+target+".zip",state=state}}
+  };
+ }
  static string Token(object claims){
   return "test."+Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(LocalStore.Json().Serialize(claims))).TrimEnd('=').Replace('+','-').Replace('/','_')+".fixture";
  }
@@ -22,6 +32,37 @@ class AdapterTests {
   fixture=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"fixtures-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(fixture);
   try{
    var profile=new ProfileDefinition{Id="fixture",Name="Test",RootPath=Path.Combine(fixture,"profile"),ExpectedAccountId="a",ExpectedEmail="person@example.com"};Directory.CreateDirectory(profile.HomePath);Directory.CreateDirectory(profile.DesktopPath);
+   Test("Chat archive reads numbered files and saves only the chosen original chat records",()=>{
+    const string first="{\"id\":\"a\",\"title\":\"First\",\"current_node\":\"chosen\",\"mapping\":{\"chosen\":{\"parent\":null,\"message\":{\"author\":{\"role\":\"user\"},\"content\":{\"parts\":[\"visible text\"]}}},\"other\":{\"message\":{\"author\":{\"role\":\"assistant\"},\"content\":{\"parts\":[\"alternate branch\"]}}}}}";
+    const string second="{\"id\":\"b\",\"title\":\"Second\",\"mapping\":{}}";
+    string archive=Path.Combine(fixture,"export.zip");
+    using(var zip=ZipFile.Open(archive,ZipArchiveMode.Create)){
+     WriteZipEntry(zip,"data/conversations-001.json","["+first+"]");
+     WriteZipEntry(zip,"data/conversations-002.json","["+first+","+second+"]");
+     WriteZipEntry(zip,"user.json","private unrelated record");
+    }
+    var chats=ChatArchive.Read(archive);
+    Assert(chats.Count==2&&chats[0].Transcript.Contains("visible text")&&!chats[0].Transcript.Contains("alternate branch"));
+    string json=Path.Combine(fixture,"conversations.json");
+    File.WriteAllText(json,"existing output");
+    ChatArchive.Save(json,new[]{chats[0]});
+    string saved=File.ReadAllText(json);
+    Assert(saved.Contains("alternate branch")&&!saved.Contains("Second")&&!saved.Contains("private unrelated record"));
+    var records=LocalStore.Json().DeserializeObject(saved) as object[];
+    Assert(records!=null&&records.Length==1);
+   });
+   Test("Updates choose the highest published compatible version numerically",()=>{
+    var releases=new[]{
+     Release("0.1.11","macos-arm64"),Release("0.1.9","windows-x64"),Release("0.1.10","windows-x64",preview:true),
+     Release("0.1.12","windows-x64",draft:true),Release("0.1.13","windows-x64",state:"new"),
+     Release("0.1.14-rc.1","windows-x64")
+    };
+    var update=ReleaseCheck.Select(releases,new Version(0,1,8),true);
+    Assert(update.Version==new Version(0,1,10)&&update.Preview);
+    Assert(update.DownloadUrl=="https://github.com/ehsandaryaei/account-window/releases/download/v0.1.10/AccountWindow-0.1.10-windows-x64.zip");
+    Assert(ReleaseCheck.Select(releases,new Version(0,1,8),false).Version==new Version(0,1,9));
+    Assert(ReleaseCheck.Select(releases,new Version(0,1,10),true)==null);
+   });
    Test("Windows command-line parsing preserves quoted spaces",()=>{var args=NativeWindows.Arguments("\"C:\\app\\ChatGPT.exe\" --user-data-dir=\"C:\\profile with spaces\\desktop\"");Assert(Policy.MatchesProfile(args,"C:\\profile with spaces\\desktop"));});
    Test("Stale native executable is replaced even if the old exe still exists",()=>{
     var previous=Path.Combine(fixture,"old","ChatGPT.exe");
