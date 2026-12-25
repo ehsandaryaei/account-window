@@ -5,10 +5,9 @@ on:
       version:
         description: Release version without a v prefix
         required: true
-        default: '0.1.7'
         type: string
       publish:
-        description: Publish a GitHub prerelease after both macOS packages pass
+        description: Publish a regular macOS-only GitHub release after both macOS packages pass
         default: false
         type: boolean
 
@@ -69,7 +68,7 @@ jobs:
           persist-credentials: false
       - name: Set up Python and Tk
         run: bash unix/setup-ci-macos.sh
-      - name: Test the macOS preview
+      - name: Test the macOS package
         shell: bash
         run: |
           python="$RUNNER_TEMP/accountwindow-build/bin/python"
@@ -142,5 +141,5 @@ jobs:
           این انتشار مخصوص مک است. بسته‌های ویندوز و لینوکس را از [صفحهٔ انتشارها](https://github.com/ehsandaryaei/account-window/releases) بگیر.
           EOF
           gh release create "v$VERSION" "$arm" "$intel" "SHA256SUMS-$VERSION.txt" \
-              --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+              --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
               --title "AccountWindow $VERSION for macOS" --notes-file notes.md

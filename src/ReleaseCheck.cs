@@ -71,7 +71,7 @@ namespace AccountWindow {
       releases = serializer.Deserialize<Release[]>(reader.ReadToEnd());
     }
     if (releases == null) throw new IOException("GitHub did not return a release list.");
-    var update = Select(releases, best == null ? CurrentVersion : best.Version, true);
+    var update = Select(releases, best == null ? CurrentVersion : best.Version, includePreviews: false);
     if (update != null) best = update;
     if (releases.Length < PageSize) return best;
    }

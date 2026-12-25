@@ -4,20 +4,20 @@
 
 [راهنمای فارسی](README.fa.md)
 
-## Download v0.1.6
+## Download v0.1.7
 
 | Platform | Direct download |
 | --- | --- |
-| Windows | [x64 ZIP](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.6/AccountWindow-0.1.6-windows-x64.zip) |
-| macOS | [Apple silicon ZIP](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.6/AccountWindow-0.1.6-macos-arm64.zip) · [Intel ZIP](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.6/AccountWindow-0.1.6-macos-x64.zip) · [Installation guide](#install-on-macos) |
-| Linux | [x64 TAR.GZ](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.6/AccountWindow-0.1.6-linux-x64.tar.gz) · [ARM64 TAR.GZ](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.6/AccountWindow-0.1.6-linux-arm64.tar.gz) |
+| Windows | [x64 ZIP](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.7/AccountWindow-0.1.7-windows-x64.zip) |
+| macOS | [Apple silicon ZIP](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.7/AccountWindow-0.1.7-macos-arm64.zip) · [Intel ZIP](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.7/AccountWindow-0.1.7-macos-x64.zip) · [Installation guide](#install-on-macos) |
+| Linux | [x64 TAR.GZ](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.7/AccountWindow-0.1.7-linux-x64.tar.gz) · [ARM64 TAR.GZ](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.7/AccountWindow-0.1.7-linux-arm64.tar.gz) |
 
 ### Install on macOS
 
 1. Install the [official ChatGPT app for Mac](https://chatgpt.com/download/). AccountWindow bundles Python and Tk.
 2. Choose **Apple silicon (ARM64)** for an M1 MacBook Air (2020) or any other Apple silicon Mac. Choose **Intel (x64)** for an Intel Mac. Check **Apple menu → About This Mac** if you are unsure.
 3. Extract the ZIP in Finder, move `AccountWindow.app` to **Applications**, and open it from there.
-4. If macOS says **Apple could not verify**, this preview has no Apple notarization ticket. Run `shasum -a 256` with the path to the downloaded ZIP and compare the result with the [release checksums](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.6/SHA256SUMS-0.1.6.txt). If the hash matches and you trust the file, dismiss the alert with **Done**, open **System Settings → Privacy & Security**, and choose **Open Anyway** for AccountWindow. Confirm with **Open**. [Apple’s Gatekeeper instructions](https://support.apple.com/en-us/102445)
+4. If macOS says **Apple could not verify**, the downloaded package has no Apple notarization ticket. Run `shasum -a 256` with the path to the downloaded ZIP and compare the result with the [release checksums](https://github.com/ehsandaryaei/account-window/releases/download/v0.1.7/SHA256SUMS-0.1.7.txt). If the hash matches and you trust the file, dismiss the alert with **Done**, open **System Settings → Privacy & Security**, and choose **Open Anyway** for AccountWindow. Confirm with **Open**. [Apple’s Gatekeeper instructions](https://support.apple.com/en-us/102445)
 
    ![macOS warning saying “AccountWindow” Not Opened, with the Done button at the bottom](assets/macos-gatekeeper-warning.png)
 
@@ -26,7 +26,7 @@
 
 ![Dark account options menu in AccountWindow with a demo profile](assets/preview.png)
 
-A small desktop launcher for the installed native ChatGPT/Codex app. AccountWindow restores and activates the window belonging to the selected local profile while leaving other accounts open. English and Persian interfaces are included. macOS and Linux builds are experimental.
+A small desktop launcher for the installed native ChatGPT/Codex app. AccountWindow restores and activates the window belonging to the selected local profile while leaving other accounts open. English and Persian interfaces are included. See the compatibility guide below for macOS and Linux verification status.
 
 Independent, unofficial software. Not affiliated with or endorsed by OpenAI. No vendor executable, decompiled source or unofficial launcher dependency is distributed here.
 
@@ -34,7 +34,7 @@ Independent, unofficial software. Not affiliated with or endorsed by OpenAI. No 
 
 AccountWindow restores minimized windows and asks ChatGPT/Codex to reopen windows hidden after closing. It matches the exact profile startup argument and verifies the foreground window and process before reporting success.
 
-## Use the portable preview
+## Use the Windows portable package
 
 1. Install the native Windows app from its official source.
 2. Extract **all** files from the Windows x64 release ZIP into one folder.
@@ -47,7 +47,7 @@ Use the language selector for فارسی. The tray menu can reopen the switcher 
 
 ## Requirements / compatibility
 
-Download the executable package for your platform from [GitHub Releases](https://github.com/ehsandaryaei/account-window/releases). The [macOS and Linux setup guide](docs/desktop-compatibility.md) covers the experimental packages and their two-account test.
+Download the executable package for your platform from [GitHub Releases](https://github.com/ehsandaryaei/account-window/releases). The [macOS and Linux setup guide](docs/desktop-compatibility.md) covers installation and the two-account test.
 
 Starting with 0.1.6, AccountWindow checks GitHub Releases at startup and shows an in-app notice when a newer package is available for your device. To check again, choose **Tools → Check for updates** on Windows or **Check for updates** on macOS and Linux. **Download** opens the matching package in your browser. Close AccountWindow before opening the new package. Your existing account settings are used by the new copy.
 
@@ -55,7 +55,7 @@ Starting with 0.1.6, AccountWindow checks GitHub Releases at startup and shows a
 - The native app must expose its independent Electron user-data startup option and contain `resources/codex.exe`.
 - Initial live acceptance was performed with native package `OpenAI.Codex_26.1120.6357.0_x64` on one Windows machine, using separate personal and work accounts. Other versions and machines still need acceptance testing.
 - Existing `sqlite_home` overrides and a profile running under another native executable version are blocked for review; files are left untouched.
-- This preview is portable and not code-signed. The checksum verifies file integrity, not publisher identity. Respect Windows and organization security policies.
+- The Windows package is portable and not code-signed. The checksum verifies file integrity, not publisher identity. Respect Windows and organization security policies.
 
 ## Prepare exported chats for another account
 

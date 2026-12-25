@@ -4,11 +4,11 @@ On macOS, a [report in the Codex repository](https://github.com/openai/codex/iss
 
 On Linux, a [report against the official desktop package](https://github.com/openai/codex/issues/48417) describes launching with separate data directories. It does not establish that two different accounts can remain signed in simultaneously. The [official Linux guide](https://learn.chatgpt.com/docs/linux/linux-app) documents XWayland as the default in a Wayland session when XWayland is available, and lists focus limitations for native Wayland.
 
-## Run the AccountWindow preview
+## Run AccountWindow
 
 Download the package for your operating system and CPU from [GitHub Releases](https://github.com/ehsandaryaei/account-window/releases). Both packages include Python and Tk.
 
-- **macOS:** Extract the ZIP and open `AccountWindow.app`. Choose the arm64 package for Apple silicon or the x64 package for Intel. The v0.1.5 preview uses ad hoc signing. Releases produced by the **Notarized macOS release** workflow carry an Apple notarization ticket.
+- **macOS:** Extract the ZIP and open `AccountWindow.app`. Choose the arm64 package for Apple silicon or the x64 package for Intel. Packages built by the Desktop packages workflow use ad hoc signing and lack an Apple notarization ticket. Releases produced by the **Notarized macOS release** workflow carry an Apple notarization ticket.
 - **Linux:** Extract the entire `.tar.gz` and run the `AccountWindow` executable inside the extracted folder. Keep the adjacent `_internal` directory. Install `wmctrl` and `xprop` (`x11-utils` on Debian or Ubuntu). Window switching needs X11 or XWayland with an EWMH window manager.
 
 Both platforms need the [official ChatGPT desktop app](https://chatgpt.com/download/). Running directly from source requires Python 3.10 or later with Tk.
@@ -17,11 +17,11 @@ Both platforms need the [official ChatGPT desktop app](https://chatgpt.com/downl
 python3 unix/account_window.py
 ```
 
-The preview looks for `/Applications/ChatGPT.app` on macOS and `/usr/lib/chatgpt/ChatGPT` on Linux. Use **Choose ChatGPT** for another location. On Linux, provide the actual executable next to the `resources` directory. On macOS, allow AccountWindow to control System Events under Accessibility and Automation when macOS asks for permission. Add the first profile and finish sign-in before adding the second.
+AccountWindow looks for `/Applications/ChatGPT.app` on macOS and `/usr/lib/chatgpt/ChatGPT` on Linux. Use **Choose ChatGPT** for another location. On Linux, provide the actual executable next to the `resources` directory. On macOS, allow AccountWindow to control System Events under Accessibility and Automation when macOS asks for permission. Add the first profile and finish sign-in before adding the second.
 
 Each profile gets its own Codex home, SQLite directory and desktop data directory. **Check identity** compares saved sign-in to the bundled backend and can bind the verified account to the profile. A fresh launch saves a private login recovery copy if a login file exists. **Remove** updates the list while keeping profile files and open windows. Settings and profiles are under `~/Library/Application Support/AccountWindow` on macOS and `$XDG_DATA_HOME/AccountWindow` on Linux (`~/.local/share/AccountWindow` by default).
 
-**Open / Switch** selects the native app by its exact profile argument and executable. Success requires foreground verification. If the running process has no accessible window, restore it in the native app or quit that instance and open its profile again. Native Wayland switching, the Windows tray menu and the legacy Windows importer are outside the preview.
+**Open / Switch** selects the native app by its exact profile argument and executable. Success requires foreground verification. If the running process has no accessible window, restore it in the native app or quit that instance and open its profile again. Native Wayland switching, the Windows tray menu and the legacy Windows importer are unavailable on these platforms.
 
 ## Run the two-account check
 
@@ -58,4 +58,4 @@ Configure these secrets in the GitHub Actions environment `macos-release`, which
 | `APPLE_NOTARY_KEY_ID` | Key ID for the App Store Connect team API key |
 | `APPLE_NOTARY_ISSUER_ID` | Issuer ID for the App Store Connect team API key |
 
-Run **Notarized macOS release** from `main` with the desired version. Enable **Publish** to create the GitHub prerelease. Each macOS runner signs the app using a temporary keychain, submits the ZIP to Apple, staples the accepted ticket to the app, and tests Gatekeeper on a fresh extraction of the final ZIP. The publishing job requires both macOS architectures to pass. See [Apple's distribution documentation](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
+Run **Notarized macOS release** from `main` with the desired version. Enable **Publish** to create a regular macOS-only GitHub release without marking it as Latest. Each macOS runner signs the app using a temporary keychain, submits the ZIP to Apple, staples the accepted ticket to the app, and tests Gatekeeper on a fresh extraction of the final ZIP. The publishing job requires both macOS architectures to pass. See [Apple's distribution documentation](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).

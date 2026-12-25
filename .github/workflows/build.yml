@@ -13,7 +13,7 @@ jobs:
       - name: Run regression and adapter tests
         shell: pwsh
         run: ./test.ps1
-      - name: Build portable preview
+      - name: Build portable Windows package
         shell: pwsh
         run: ./build.ps1 -Package
       - uses: actions/upload-artifact@v6

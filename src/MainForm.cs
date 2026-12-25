@@ -93,7 +93,7 @@ namespace AccountWindow {
    BuildUpdateBar(shell);
    cards=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoScroll=true,WrapContents=true,Padding=new Padding(0,10,0,0),BackColor=Canvas};shell.Controls.Add(cards,0,3);cards.Resize+=(s,e)=>LayoutCards();
    notice=Label(T("Choose an account to open its own window. Other accounts stay open.","اکانت را انتخاب کن؛ پنجرهٔ همان حساب باز یا فعال می‌شود و حساب‌های دیگر باز می‌مانند."),new Font("Segoe UI",16,FontStyle.Regular,GraphicsUnit.Pixel),Muted);notice.Dock=DockStyle.Fill;notice.Padding=new Padding(12);notice.BackColor=Surface;notice.TextAlign=Persian?ContentAlignment.MiddleRight:ContentAlignment.MiddleLeft;notice.RightToLeft=Persian?RightToLeft.Yes:RightToLeft.No;shell.Controls.Add(notice,0,4);
-   var footer=Label(T("Independent launcher  ·  Preview ","لانچر مستقل  ·  نسخهٔ آزمایشی ")+"\u200e"+ReleaseCheck.CurrentVersion.ToString(3),new Font("Segoe UI",12,FontStyle.Regular,GraphicsUnit.Pixel),Muted);footer.Dock=DockStyle.Fill;footer.TextAlign=ContentAlignment.BottomLeft;shell.Controls.Add(footer,0,5);
+   var footer=Label(T("Independent launcher  ·  Version ","لانچر مستقل  ·  نسخهٔ ")+"\u200e"+ReleaseCheck.CurrentVersion.ToString(3),new Font("Segoe UI",12,FontStyle.Regular,GraphicsUnit.Pixel),Muted);footer.Dock=DockStyle.Fill;footer.TextAlign=ContentAlignment.BottomLeft;shell.Controls.Add(footer,0,5);
   }
   void BuildUpdateBar(TableLayoutPanel shell){
    updateBar=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,

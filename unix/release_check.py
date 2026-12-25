@@ -112,7 +112,7 @@ def find_update():
         releases = json.loads(data)
         if not isinstance(releases, list):
             raise ValueError("GitHub did not return a release list.")
-        update = select_update(releases, installed, target, include_previews=True)
+        update = select_update(releases, installed, target, include_previews=False)
         if update is not None:
             best, installed = update, parse_version(update.version)
         if len(releases) < PAGE_SIZE:

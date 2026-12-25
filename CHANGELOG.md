@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.7 — regular release
+
+- Show the installed version without a preview label in the Windows footer.
+- Offer only regular GitHub releases through the in-app update check.
+
 ## 0.1.6 — update checks and chat archive
 
 - Check GitHub Releases from Windows, macOS, and Linux and offer a direct download and release notes when a newer compatible package is available.
