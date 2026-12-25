@@ -24,7 +24,7 @@
 5. برای سوییچ پنجره‌ها، در **System Settings → Privacy & Security → Accessibility** دسترسی **AccountWindow** را فعال کن. وقتی برنامه برای کنترل **System Events** درخواست می‌دهد، **Allow** را بزن. اگر قبلاً درخواست را رد کرده‌ای، آن را در **Privacy & Security → Automation** بررسی کن. [راهنمای Accessibility](https://support.apple.com/en-us/guide/mac-help/mh43185/mac) · [راهنمای Automation](https://support.apple.com/en-us/guide/mac-help/mchl108e1718/mac)
 6. حساب اول را در AccountWindow اضافه کن و در پنجرهٔ ChatGPT وارد آن شو. بعد از کامل شدن ورود، حساب دوم را اضافه کن. برای جابه‌جایی از **Open / Switch** استفاده کن. اگر AccountWindow برنامهٔ ChatGPT را پیدا نکرد، با **Choose ChatGPT** فایل `ChatGPT.app` را انتخاب کن.
 
-![منوی تیرهٔ گزینه‌های اکانت در AccountWindow با یک حساب نمایشی](assets/preview.png)
+![رابط فارسی AccountWindow با یک حساب نمایشی](assets/preview.png)
 
 برنامه‌ای مستقل و غیررسمی برای مدیریت پنجره‌های اکانت‌های برنامهٔ ChatGPT/Codex. وضعیت آزمون سازگاری مک و لینوکس در راهنمای پایین آمده است.
 

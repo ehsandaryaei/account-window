@@ -24,7 +24,7 @@
 5. To switch windows, enable **AccountWindow** in **System Settings → Privacy & Security → Accessibility**. Choose **Allow** when AccountWindow asks to control **System Events**. If you previously denied the request, review it under **Privacy & Security → Automation**. [Accessibility settings](https://support.apple.com/en-us/guide/mac-help/mh43185/mac) · [Automation settings](https://support.apple.com/en-us/guide/mac-help/mchl108e1718/mac)
 6. Add your first account in AccountWindow and finish signing in from the ChatGPT window. Then add the second account and use **Open / Switch** to switch between them. If AccountWindow cannot find ChatGPT, use **Choose ChatGPT** to select `ChatGPT.app`.
 
-![Dark account options menu in AccountWindow with a demo profile](assets/preview.png)
+![AccountWindow in Persian with a demo profile](assets/preview.png)
 
 A small desktop launcher for the installed native ChatGPT/Codex app. AccountWindow restores and activates the window belonging to the selected local profile while leaving other accounts open. English and Persian interfaces are included. See the compatibility guide below for macOS and Linux verification status.
 
